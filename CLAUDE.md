@@ -15,7 +15,14 @@ Almost all content is Chinese. Cluster IDs (`A-先进制造与硬科技` … `P-
 
 ## Commands
 
-There is **no build, lint, or automated test suite**. "Tests" are the Test Cases sections inside each `SKILL.md` (doc-based, run by a human/LLM). Verify code changes by running a shell and exercising `gongfu_consult` directly.
+There is **no build or lint step**. The engine has a stdlib-`unittest` regression suite in `tests/` (no extra dependencies; it loads the engine through the same synthetic package as the shells). **Run it before and after any change to `engine/`, `skills/data/`, or the servers** — it takes ~1s:
+
+- `test_crisis_safety.py` — the safety path: crisis **recall** (true signals must hit), **precision** (hyperbole / compound words / negations / occupational context must not), a **monotonic baseline** (the true signals v1.8.0 already detected must never regress), and the crisis return contract. Treat every change here as high-risk.
+- `test_engine.py` — routing, extraction, completeness, knowledge injection, the tool contract, and stable identifiers (cluster IDs A–P, `route_to` ↔ `references/`, YAML structure). `TestSkillDocCases` mirrors the Test Cases in `skills/gongfu-skill/SKILL.md` — keep both in sync.
+- `test_api_server.py` / `test_mcp_server.py` — the two shells (input guards; tool name and params).
+- `test_known_issues.py` — **known defects that need a design decision, pinned as `expectedFailure`.** When you fix one, the suite reports an "unexpected success": move the assertion into the regular suite and delete the entry. Never add an entry to paper over a regression.
+
+When fixing a logic bug, write the failing case first and in both directions — the true signal must still fire, the false one must not.
 
 **引擎逻辑审计**：系统化排查引擎逻辑缺口用可复用 workflow `Workflow({name:"engine-logic-audit"})`（脚本 `.claude/workflows/engine-logic-audit.js`，只读不改）——7 lens 并行 + 逐条对抗验证 → 缺口清单 + 修复批次 + 版本号评估。方法论与落地闭环（subagent-driven + 分层验证门）见 [`docs/engine-logic-audit.md`](docs/engine-logic-audit.md)。
 
@@ -23,6 +30,10 @@ There is **no build, lint, or automated test suite**. "Tests" are the Test Cases
 # Dev environment (Python 3.10+, project pins 3.12)
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install mcp pyyaml          # only two runtime deps; starlette/uvicorn come with mcp
+
+# Regression suite — run before & after touching engine/, skills/data/, or the servers
+python -m unittest discover -s tests -t .
+
 
 # Run the MCP server (stdio) — what Claude Desktop / Cursor / Claude Code connect to
 python mcp_server/server.py        # or: gongfu-mcp  (after pip install -e .)
@@ -72,6 +83,8 @@ tools.py    — gongfu_consult(): two modes, intake → analyze. Assembles
 ```
 
 The tool returns **instructions for the LLM**, not finished prose — `tone_instruction` and `execution_guide` tell the calling model *how* to speak (counseling principles: listen-before-asking, strengths-first, gentle, non-judgmental, always leave an exit). Preserve this contract: the engine never writes the user-facing reply itself.
+
+Crisis words live in `methodology-tools.yaml::crisis_signals.危机`. The ambiguous ones (`不想活` / `想死` / `自杀` / `轻生` / `跳楼` …) carry per-word context guards in `router._CRISIS_GUARDS` — table-driven (option list sits above the table): following-char exclusion / whitelist / context, same-clause preceding negation, rhetorical question, same-clause degree-complement window, preceding requirement, occupational context (same-clause, or cross-clause for the `跳下去` metaphor), `连…都没有` denial. Looking backwards does not cross punctuation by default (`_clause_prefix`), so a true signal after a comma survives a guard; the after-keyword purpose check may cross it (`要烧炭，给烤炉生火`) because it looks at what the charcoal is for, not at the user's state — so never put an ambiguous word like 茶/泡/煮 in that set, use the preceding occupational context instead. Two deliberate trade-offs: `自杀+的` is not guarded, and `连…都不敢` is **not** treated as a denial (it usually means the thought is there) — both favor recall. Tightening means **adding a guard, never deleting a word**, and every guard needs a true-signal twin that contains the keyword and still fires. A guard entry whose word is not in the YAML list is dead config (a test enforces this).
 
 ### Runtime data is read live (no rebuild step)
 

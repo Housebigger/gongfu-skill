@@ -4,7 +4,7 @@
 
 全民共享，共同富裕。
 
-> 当前版本 **v1.8.0** ｜ 升级与变更说明见 [CHANGELOG.md](CHANGELOG.md)
+> 当前版本 **v1.8.1** ｜ 升级与变更说明见 [CHANGELOG.md](CHANGELOG.md)
 
 这是一个以“促进广大劳动人民具备零成本创业的意愿和条件”为宗旨的知识仓库。它更关心的，不是个人流水账式记录，而是那些能够被反复调用、持续积累、低门槛传播的方法论、认知框架、经验结晶与伴随式反思。
 
@@ -46,7 +46,7 @@
 
 ## Quick Start：安装和使用共富参谋插件
 
-共富参谋（gongfu-skill）是一个 Hermes Agent 插件，把本仓库 1800+ 文件里的行业判断、创业方法、成长规划、协作逻辑和趋势前瞻，蒸馏成一个简约接口——你只需要用大白话描述你的情况，它自动给出看得懂、用得上的判断。
+共富参谋（gongfu-skill）是一个 Hermes Agent 插件，把本仓库 2000+ 文件里的行业判断、创业方法、成长规划、协作逻辑和趋势前瞻，蒸馏成一个简约接口——你只需要用大白话描述你的情况，它自动给出看得懂、用得上的判断。
 
 ### 一行安装
 
@@ -325,7 +325,7 @@ gongfu-skill/
 │   ├── AGENTS.md          Codex CLI 自定义指令
 │   ├── mcp-claude-code.json  Claude Code MCP 配置
 │   ├── mcp-codex.toml     Codex MCP 配置片段
-│   └── zcode-skills/      ⚙生成：ZCode skill 文件（7 skill + data）
+│   └── zcode-skills/      ⚙生成：gongfu-skill（含 references/）+ data
 ├── scripts/
 │   └── build_packs.py     从单一源 skills/ 生成上述 ⚙ 派生知识包
 ├── pyproject.toml         项目配置（MCP + API 双入口）

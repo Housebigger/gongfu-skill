@@ -110,8 +110,9 @@ def gongfu_consult(args: dict, **kwargs) -> str:
         return json.dumps({"error": "请描述你的情况"}, ensure_ascii=False)
     situation = situation.strip()
 
-    # F1: mode 归一化——空串/None/大小写变体/拼写错 均回退到更安全的 intake
-    mode = (args.get("mode") or "intake").strip().lower()
+    # F1: mode 归一化——空串/None/大小写变体/拼写错/非字符串 均回退到更安全的 intake
+    mode = args.get("mode")
+    mode = mode.strip().lower() if isinstance(mode, str) else "intake"
     if mode not in ("intake", "analyze"):
         mode = "intake"
 

@@ -2,7 +2,7 @@
 
 可复用的引擎逻辑缺口排查方法 + workflow。用于系统化排查 `engine/`（`router.py` / `tools.py` / `schemas.py`）与 `skills/data/*.yaml` 的**逻辑缺口**（误匹配/漏匹配/误判/静默失败/契约破坏/数据-代码不一致），产出经对抗验证的缺口清单，供随后落地修复。
 
-> 本仓没有 pytest，引擎正确性靠"读代码 + 合成包脚本实跑"验证。本方法把这件事**系统化、并行化、对抗化**。
+> 回归基线常驻在 `tests/`（stdlib unittest，无需 pytest，约 1 秒跑完）。本方法在其之上把缺口排查**系统化、并行化、对抗化**。
 
 ## 为什么这样做
 
@@ -53,7 +53,7 @@ Workflow({ name: "engine-logic-audit", args: "重点查 analyze 注入条件与 
 
 审计只产清单。落地按 superpowers **subagent-driven** + **分层验证门**：
 
-1. **开 feature 分支**，先建一个"必须保持稳定"的**回归基线脚本**（真危机短路、关键集群注入、正常咨询不崩——用合成包 `gongfu_engine` 实跑）。
+1. **开 feature 分支**，先跑常驻**回归基线** `python -m unittest discover -s tests -t .`（真危机短路、关键集群注入、正常咨询不崩、稳定标识符——合成包 `gongfu_engine` 实跑）。审计确认的缺口先落为失败测试（正反双向）；确认但暂不修的进 `tests/test_known_issues.py`（`expectedFailure`）。
 2. **按批次派 implementer**（TDD：先写正反双向测试矩阵再实现），每批一次提交。
 3. **每批过 controller 验证门**：亲自重跑该批断言 + 回归基线（不只信 implementer 自报）。
 4. **整支终审（最强模型）** 独立复跑安全路径/契约/稳定标识符/回归。

@@ -121,7 +121,9 @@ _DESIRE_GUARD = {  # 『想去死』『想一了百了』『想烧炭』等意�
 }
 _BUSINESS_SURVIVAL_PREV = ("司", "厂", "店", "业", "馆", "铺", "行", "社")  # 小公司/这家店 活不下去
 _BBQ_CONTEXT = ("烧烤", "烤肉", "烤串", "烤鸭", "炭火", "火锅")  # 这些语境里的『烧炭』是生火，不是轻生
-_CHARCOAL_AFTER = ("烤", "火", "炉", "取暖", "生火")  # 『烧炭』之后紧跟这些 → 生火取暖，不是轻生
+_CHARCOAL_AFTER = ("烤", "火", "炉", "取暖", "生火", "煮", "泡", "茶")  # 『烧炭』之后紧跟这些 → 生火取暖，不是轻生
+# 『受不了了，今晚就烧炭』——迫近式只认带时间词的；『冷了就烧炭』不算
+_CHARCOAL_TONIGHT = ("今晚", "今夜", "明天", "明晚", "等会", "等下", "一会", "待会", "马上", "夜里")
 _PIT_CONTEXT = ("个坑", "火坑", "大坑", "的坑", "这坑", "是坑", "陷阱", "浑水", "火海")  # 只收名词形式：『被公司坑了工资』的『坑』是动词
 _CRISIS_GUARDS = {
     # 『不想活得这么累』『不想活在父母的安排里』『不想活成他爸那样』——说的是生活方式
@@ -145,8 +147,9 @@ _CRISIS_GUARDS = {
     # 『想烧炭烤串』『想烧炭取暖』『要烧炭给烤炉生火』『烧烤店要烧炭』不算
     "想烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
     "要烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
-    # 『一瓶安眠药』只有紧跟服食动作才算（吃了/吞了一瓶）；『想买瓶安眠药治失眠』不算
-    "瓶安眠药": {"prev_require": ("吞", "吃", "灌", "服"), "require_window": 6},
+    "就烧炭": {"prev_require": _CHARCOAL_TONIGHT, "require_window": 5, "after_exclude": _CHARCOAL_AFTER},
+    # 『一瓶安眠药』只有紧跟服食 / 囤积动作才算（吃了 / 吞了 / 囤了两瓶）；『想买瓶安眠药治失眠』不算
+    "瓶安眠药": {"prev_require": ("吞", "吃", "灌", "服", "囤"), "require_window": 6},
 }
 
 

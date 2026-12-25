@@ -218,6 +218,26 @@ class TestExtractionGuards(unittest.TestCase):
         self.assertEqual(extracted("我38岁，孩子15岁，想转行")["age"], 38)
         self.assertEqual(extracted("带孩子，我29岁，想转行")["age"], 29)
 
+    def test_kinship_does_not_reach_across_punctuation(self):
+        """『老公，30岁的我』——称谓与岁数隔了标点，不在同一个小句，岁数仍是本人的。"""
+        self.assertEqual(extracted("老公，30岁的我，制造业压力太大怎么办")["age"], 30)
+        self.assertEqual(extracted("我想找个对象，30岁还没找到，在光伏厂上班")["age"], 30)
+
+    def test_wanting_variants_are_not_having(self):
+        """自然变体同样算『想要而还没有』：想找个对象 / 想明年结婚 / 想要个孩子 / 打算要个孩子。"""
+        self.assertIsNone(extracted("我很迷茫，想找个对象一起奋斗，在光伏厂上班")["family"])
+        self.assertIsNone(extracted("做运营很迷茫，我想明年结婚，预算有限")["family"])
+        self.assertIsNone(extracted("想要个孩子，在光伏厂上班")["family"])
+        self.assertIsNone(extracted("打算要个孩子，在光伏厂上班")["family"])
+
+    def test_having_survives_the_wider_wanting_window(self):
+        """意愿窗口放宽后，『已经有了』的说法不能被误伤。"""
+        self.assertEqual(extracted("刚找了个对象，在光伏厂上班")["family"], "有伴侣")
+        self.assertEqual(extracted("我想好了，结婚后就回老家，在光伏厂上班")["family"], "已婚")
+        self.assertEqual(extracted("我要带孩子回老家，在光伏厂上班")["family"], "有孩子")
+        self.assertEqual(extracted("想给亲生孩子一个稳定的家，在光伏厂上班")["family"], "有孩子")
+        self.assertEqual(extracted("想再要一个孩子，在光伏厂上班")["family"], "有孩子")
+
 
 class TestCompleteness(unittest.TestCase):
     def test_e5_region_does_not_block_readiness(self):

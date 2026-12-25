@@ -17,7 +17,7 @@ Almost all content is Chinese. Cluster IDs (`A-先进制造与硬科技` … `P-
 
 There is **no build or lint step**. The engine has a stdlib-`unittest` regression suite in `tests/` (no extra dependencies; it loads the engine through the same synthetic package as the shells). **Run it before and after any change to `engine/`, `skills/data/`, or the servers** — it takes ~1s:
 
-- `test_crisis_safety.py` — the safety path: crisis **recall** (true signals must hit), **precision** (hyperbole / compound words / negations must not), a **monotonic baseline** (anything v1.8.0 already detected must never regress), and the crisis return contract. Treat every change here as high-risk.
+- `test_crisis_safety.py` — the safety path: crisis **recall** (true signals must hit), **precision** (hyperbole / compound words / negations / occupational context must not), a **monotonic baseline** (the true signals v1.8.0 already detected must never regress), and the crisis return contract. Treat every change here as high-risk.
 - `test_engine.py` — routing, extraction, completeness, knowledge injection, the tool contract, and stable identifiers (cluster IDs A–P, `route_to` ↔ `references/`, YAML structure). `TestSkillDocCases` mirrors the Test Cases in `skills/gongfu-skill/SKILL.md` — keep both in sync.
 - `test_api_server.py` / `test_mcp_server.py` — the two shells (input guards; tool name and params).
 - `test_known_issues.py` — **known defects that need a design decision, pinned as `expectedFailure`.** When you fix one, the suite reports an "unexpected success": move the assertion into the regular suite and delete the entry. Never add an entry to paper over a regression.
@@ -84,7 +84,7 @@ tools.py    — gongfu_consult(): two modes, intake → analyze. Assembles
 
 The tool returns **instructions for the LLM**, not finished prose — `tone_instruction` and `execution_guide` tell the calling model *how* to speak (counseling principles: listen-before-asking, strengths-first, gentle, non-judgmental, always leave an exit). Preserve this contract: the engine never writes the user-facing reply itself.
 
-Crisis words live in `methodology-tools.yaml::crisis_signals.危机`. The ambiguous ones (`不想活` / `想死` / `自杀` / `轻生` / `跳楼` …) carry per-word context guards in `router._CRISIS_GUARDS` — table-driven: following-char exclusion, following-char whitelist, preceding-char exclusion, degree-complement window, negation prefix. Tightening means **adding a guard, never deleting a word**, and every guard needs a true-signal twin that still fires. A guard entry whose word is not in the YAML list is dead config (a test enforces this).
+Crisis words live in `methodology-tools.yaml::crisis_signals.危机`. The ambiguous ones (`不想活` / `想死` / `自杀` / `轻生` / `跳楼` …) carry per-word context guards in `router._CRISIS_GUARDS` — table-driven (option list sits above the table): following-char exclusion / whitelist, same-clause preceding negation & rhetorical window, same-clause degree-complement window, preceding requirement, same-clause occupational context, `连…都没有` denial. Looking backwards never crosses punctuation (`_clause_prefix`), so a true signal after a comma survives a guard. Tightening means **adding a guard, never deleting a word**, and every guard needs a true-signal twin that contains the keyword and still fires. A guard entry whose word is not in the YAML list is dead config (a test enforces this).
 
 ### Runtime data is read live (no rebuild step)
 

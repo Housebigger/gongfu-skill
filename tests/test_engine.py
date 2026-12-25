@@ -219,9 +219,19 @@ class TestExtractionGuards(unittest.TestCase):
         self.assertEqual(extracted("带孩子，我29岁，想转行")["age"], 29)
 
     def test_kinship_does_not_reach_across_punctuation(self):
-        """『老公，30岁的我』——称谓与岁数隔了标点，不在同一个小句，岁数仍是本人的。"""
+        """『老公，30岁的我』——称呼语之后的岁数是本人的。"""
         self.assertEqual(extracted("老公，30岁的我，制造业压力太大怎么办")["age"], 30)
         self.assertEqual(extracted("我想找个对象，30岁还没找到，在光伏厂上班")["age"], 30)
+
+    def test_family_member_age_with_punctuation_is_still_skipped(self):
+        """『我爸，55岁还在打工，我30岁』——称谓与岁数隔一个标点，仍是家人的岁数。"""
+        info = extracted("我爸，55岁还在打工，我30岁也想转行")
+        self.assertEqual(info["age"], 30)
+
+    def test_blind_date_partner_is_not_a_partner(self):
+        """『相亲对象30岁』——相亲认识的对象不是已有伴侣。"""
+        info = extracted("相亲对象30岁，我35岁，想转行")
+        self.assertEqual((info["age"], info["family"]), (35, "单身"))
 
     def test_wanting_variants_are_not_having(self):
         """自然变体同样算『想要而还没有』：想找个对象 / 想明年结婚 / 想要个孩子 / 打算要个孩子。"""

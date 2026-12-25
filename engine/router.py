@@ -69,18 +69,35 @@ def _clause_prefix(text: str, idx: int, window: int = 2) -> str:
     return parts[-1] if parts else ""
 
 
+def _is_kinship_age(text: str, start: int) -> bool:
+    """start 处的岁数是不是家人的：称谓紧邻（『我爸65岁』），或前一小句整体是个短称谓（『我爸，55岁』）。
+
+    『我想找个对象，30岁还没找到』的前一小句是个动作句，不算。
+    """
+    if any(c in _KINSHIP_PREFIX_CHARS for c in _clause_prefix(text, start, 2)):
+        return True
+    if start and _CLAUSE_BREAK_RE.fullmatch(text[start - 1]):
+        prev_clause = _CLAUSE_BREAK_RE.split(text[:start - 1])[-1]
+        return 0 < len(prev_clause) <= 3 and prev_clause[-1] in _KINSHIP_PREFIX_CHARS
+    return False
+
+
 # 终审 Critical 修复：'不想活'是危机信号，但紧随'得'/'在'时为过劳口语
 # （'不想活得这么累'/'不想活在父母的安排里'）不判危机；句末或紧随'了/下去/着'仍判危机
 #
 # 危机词上下文守卫表（只增不改键）。只约束多义、或易与别的词复合成非危机含义的危机词；
 # 未列入的词保持纯子串判定。逐个出现位置检查，任一位置通过即命中（与『崩溃』遍历口径一致）。
 #   next_exclude    紧随字符命中 → 该位置不计（词尾/标点不命中任何项，自然通过）
+#   after_exclude   关键词之后 after_window（默认 3）字内出现其一（『烧炭』+ 烤/取暖/生火）→ 该位置不计
 #   next_allow      白名单：紧随字符必须是句末语气词/标点/承接词，否则该位置不计
-#   prev_exclude    同小句前方 prev_window（默认 1）字内命中 → 该位置不计（否定 不/别/没，反问 哪/谁）
+#   prev_exclude    同小句前方 prev_window（默认 1）字内命中 → 该位置不计（否定 不/别/没）
+#   prev_rhetorical 反问（哪还想死 / 哪有人想死 / 谁想死啊）→ 该位置不计；『谁知道我想死』不算
 #   degree_window   同小句前方 N 字内含『得』（累得/气得/干得我…程度补语式夸张）→ 该位置不计
-#   prev_require    同小句前方 require_window（默认 4）字内必须出现其一（『从楼顶跳下去』），否则不计
-#   context_exclude 同小句前方 context_window（默认 8）字内出现职业语境词（『烧烤店想烧炭』）→ 该位置不计
-#   deny_lian       『连…都没有』否认式（连想去死的心都没有）→ 该位置不计
+#   prev_require    同小句前方 require_window（默认 4）字内必须出现其一（『吃了一瓶安眠药』），否则不计
+#   context_exclude 前方 context_window（默认 8）字内出现语境词 → 该位置不计；默认同小句，
+#                   context_cross_clause=True 时可跨标点（『这个坑，跳下去就爬不出来』）
+#   deny_lian       『连…都没有』否认式（连想死的心都没有 / 连想死都没有过）→ 该位置不计；
+#                   『连…都不敢』『连想死的勇气都没有』读法两可、多数语境下念头仍在，不收（召回优先）
 # 收紧只加守卫、不删词；每个守卫都必须有仍然命中的真信号孪生句（见 tests/test_crisis_safety.py）。
 _XIANGSI_FOLLOWERS = (  # 『想死』之后：真信号几乎总带句末语气词（我想死/想死了/想死的心都有/想死在这）
     "", "了", "啊", "呀", "吧", "呢", "的", "啦", "吗", "嘛", "哈", "哇", "哦", "唉", "哎",
@@ -88,16 +105,24 @@ _XIANGSI_FOLLOWERS = (  # 『想死』之后：真信号几乎总带句末语气
     "。", "！", "？", "，", "、", "；", "…", "～", "~", "—", ".", "!", "?", ",", ";", " ", "\n",
     "”", "’", "\"", "'", "）", ")", "」", "】",
 )
-_XIANGSI_GUARD = {  # 想死 / 想过死 共用。『累得想死』『干得我想死』『想死你了』『想死磕』『不想死』『哪还想死』放行
+_RHETORICAL_BLOCK = "知让"  # 『谁知道我想死』『谁让我想死』不是反问
+# 『连…都没有』否认式只认两种：否定紧跟关键词（连想死都没有过 / 连想死都没敢想过），
+# 或接的是念头类名词（连想死的心都没有）。『连想死的勇气都没有』恰恰说明念头存在——不算否认（召回优先）
+_LIAN_THOUGHT_NOUNS = ("的心", "念头", "想法", "打算", "冲动", "欲望")
+_LIAN_NEGATION = ("没有", "都没", "都没有过")
+_XIANGSI_GUARD = {  # 想死 / 想过死 共用。放行：累得想死 / 干得我想死 / 想死你了 / 想死磕 / 不想死 / 哪还有人想死
     "next_allow": _XIANGSI_FOLLOWERS,
-    "prev_exclude": ("不", "别", "没", "未", "哪", "谁"), "prev_window": 2,
-    "degree_window": 4, "deny_lian": True,
+    "prev_exclude": ("不", "别", "没", "未"), "prev_window": 2,
+    "prev_rhetorical": True, "degree_window": 4, "deny_lian": True,
 }
-_DESIRE_GUARD = {  # 『想去死』『想一了百了』『想烧炭』等意愿短语：否定/反问式与否认式不是危机信号
-    "prev_exclude": ("没", "无", "不", "未", "别", "哪", "谁"), "prev_window": 2, "deny_lian": True,
+_DESIRE_GUARD = {  # 『想去死』『想一了百了』『想烧炭』等意愿短语：否定 / 反问 / 否认式不是危机信号
+    "prev_exclude": ("没", "无", "不", "未", "别"), "prev_window": 2,
+    "prev_rhetorical": True, "deny_lian": True,
 }
 _BUSINESS_SURVIVAL_PREV = ("司", "厂", "店", "业", "馆", "铺", "行", "社")  # 小公司/这家店 活不下去
 _BBQ_CONTEXT = ("烧烤", "烤肉", "烤串", "烤鸭", "炭火", "火锅")  # 这些语境里的『烧炭』是生火，不是轻生
+_CHARCOAL_AFTER = ("烤", "火", "炉", "取暖", "生火")  # 『烧炭』之后紧跟这些 → 生火取暖，不是轻生
+_PIT_CONTEXT = ("个坑", "火坑", "大坑", "的坑", "这坑", "是坑", "陷阱", "浑水", "火海")  # 只收名词形式：『被公司坑了工资』的『坑』是动词
 _CRISIS_GUARDS = {
     # 『不想活得这么累』『不想活在父母的安排里』『不想活成他爸那样』——说的是生活方式
     "不想活": {"next_exclude": ("得", "在", "成")},
@@ -109,16 +134,29 @@ _CRISIS_GUARDS = {
     "想死": _XIANGSI_GUARD,
     "想过死": _XIANGSI_GUARD,
     "跳楼": {"next_exclude": ("价", "大", "式", "机"), "degree_window": 3},  # 跳楼价/亏得想跳楼
-    # 『这个坑跳下去就爬不出来』是职业隐喻——只有『从楼顶/桥上…跳下去』才算
-    "跳下去": {"prev_require": ("从",), "require_window": 4},
+    # 裸『跳下去』即可命中（站在楼顶想跳下去），只排除职业隐喻与劝阻
+    "跳下去": {"prev_exclude": ("别", "不", "没", "无", "未"), "prev_window": 2,
+               "context_exclude": _PIT_CONTEXT, "context_window": 12, "context_cross_clause": True},
     "上吊": {"prev_exclude": ("楼",), "next_exclude": ("灯", "着", "式")},  # 楼上吊着灯
     "想去死": _DESIRE_GUARD,
     "要去死": _DESIRE_GUARD,
     "想一了百了": _DESIRE_GUARD,
-    # 烧炭有职业含义（烧烤店）：只收带意愿的短语形式；『想烧炭烤串』『烧烤店要烧炭』不算
-    "想烧炭": {**_DESIRE_GUARD, "next_exclude": ("烤", "火", "炉"), "context_exclude": _BBQ_CONTEXT},
-    "要烧炭": {**_DESIRE_GUARD, "next_exclude": ("烤", "火", "炉"), "context_exclude": _BBQ_CONTEXT},
+    # 烧炭有职业 / 生活含义（烧烤店、取暖、生火）：只收带意愿的短语形式；
+    # 『想烧炭烤串』『想烧炭取暖』『要烧炭给烤炉生火』『烧烤店要烧炭』不算
+    "想烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
+    "要烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
+    # 『一瓶安眠药』只有紧跟服食动作才算（吃了/吞了一瓶）；『想买瓶安眠药治失眠』不算
+    "瓶安眠药": {"prev_require": ("吞", "吃", "灌", "服"), "require_window": 6},
 }
+
+
+def _is_rhetorical(text: str, idx: int, window: int = 3) -> bool:
+    """同小句前方 window 字内是否有反问（哪还想死 / 哪有人想死 / 谁想死啊）。"""
+    before = _clause_prefix(text, idx, window)
+    for i, c in enumerate(before):
+        if c in "哪谁" and (i + 1 == len(before) or before[i + 1] not in _RHETORICAL_BLOCK):
+            return True
+    return False
 
 
 def _crisis_guard_pass(text: str, kw: str, idx: int, guard: dict) -> bool:
@@ -127,8 +165,13 @@ def _crisis_guard_pass(text: str, kw: str, idx: int, guard: dict) -> bool:
     nxt = text[end: end + 1]
     if nxt in guard.get("next_exclude", ()):
         return False
+    after = guard.get("after_exclude")
+    if after and any(w in text[end: end + guard.get("after_window", 3)] for w in after):
+        return False
     before = _clause_prefix(text, idx, guard.get("prev_window", 1))
     if any(c in guard.get("prev_exclude", ()) for c in before):
+        return False
+    if guard.get("prev_rhetorical") and _is_rhetorical(text, idx):
         return False
     allow = guard.get("next_allow")
     if allow is not None and nxt not in allow:
@@ -139,11 +182,19 @@ def _crisis_guard_pass(text: str, kw: str, idx: int, guard: dict) -> bool:
     if require and not any(c in _clause_prefix(text, idx, guard.get("require_window", 4)) for c in require):
         return False
     context = guard.get("context_exclude")
-    if context and any(c in _clause_prefix(text, idx, guard.get("context_window", 8)) for c in context):
-        return False
-    if guard.get("deny_lian") and "连" in text[max(0, idx - 3): idx] \
-            and any(neg in text[end: end + 6] for neg in ("没有", "都没")):
-        return False
+    if context:
+        window = guard.get("context_window", 8)
+        seen = text[max(0, idx - window): idx] if guard.get("context_cross_clause") \
+            else _clause_prefix(text, idx, window)
+        if any(c in seen for c in context):
+            return False
+    if guard.get("deny_lian") and "连" in text[max(0, idx - 3): idx]:
+        after = text[end: end + 6]
+        denied = (after.startswith(_LIAN_NEGATION)
+                  or any(noun in after[:4] for noun in _LIAN_THOUGHT_NOUNS)
+                  and any(neg in after for neg in _LIAN_NEGATION))
+        if denied:
+            return False
     return True
 
 
@@ -469,8 +520,9 @@ def triage(situation_text: str) -> dict:
     # 亲属称谓紧邻岁数之前 → 说的是家人不是本人（『我爸65岁，我30岁』取 30）
     for age_match in re.finditer(r'(?<!\d)(\d{1,3})\s*岁', situation_text):
         age_val = int(age_match.group(1))
-        before = _clause_prefix(situation_text, age_match.start(), 2)  # 隔了标点的不算紧邻
-        if 14 <= age_val <= 80 and not any(c in _KINSHIP_PREFIX_CHARS for c in before):
+        # 『30岁的我』是自称——称呼语（老公，…）之后的岁数仍是本人的
+        is_self = situation_text[age_match.end(): age_match.end() + 2] == "的我"
+        if 14 <= age_val <= 80 and (is_self or not _is_kinship_age(situation_text, age_match.start())):
             extracted["age"] = age_val
             break
 
@@ -500,7 +552,7 @@ def triage(situation_text: str) -> dict:
             continue
         before = _clause_prefix(situation_text, idx, 4)  # 同小句向前 4 字——隔了标点就不算
         wanting = {
-            "对象": _wants_partner(before),
+            "对象": _wants_partner(before) or "相亲" in before,  # 相亲对象不是已有伴侣
             "结婚": "想" in before,
             "孩子": _wants_child(before),
         }.get(kw, False)

@@ -88,7 +88,8 @@ def _is_kinship_age(text: str, start: int) -> bool:
 # 危机词上下文守卫表（只增不改键）。只约束多义、或易与别的词复合成非危机含义的危机词；
 # 未列入的词保持纯子串判定。逐个出现位置检查，任一位置通过即命中（与『崩溃』遍历口径一致）。
 #   next_exclude    紧随字符命中 → 该位置不计（词尾/标点不命中任何项，自然通过）
-#   after_exclude   关键词之后 after_window（默认 3）字内出现其一（『烧炭』+ 烤/取暖/生火）→ 该位置不计
+#   after_exclude   关键词之后 after_window（默认 3）字内出现用途词（『烧炭』+ 烤/取暖/生火）→ 该位置不计；
+#                   看的是用途不是情绪，可跨标点（『要烧炭，给烤炉生火』）
 #   next_allow      白名单：紧随字符必须是句末语气词/标点/承接词，否则该位置不计
 #   prev_exclude    同小句前方 prev_window（默认 1）字内命中 → 该位置不计（否定 不/别/没）
 #   prev_rhetorical 反问（哪还想死 / 哪有人想死 / 谁想死啊）→ 该位置不计；『谁知道我想死』不算
@@ -120,8 +121,10 @@ _DESIRE_GUARD = {  # 『想去死』『想一了百了』『想烧炭』等意�
     "prev_rhetorical": True, "deny_lian": True,
 }
 _BUSINESS_SURVIVAL_PREV = ("司", "厂", "店", "业", "馆", "铺", "行", "社")  # 小公司/这家店 活不下去
-_BBQ_CONTEXT = ("烧烤", "烤肉", "烤串", "烤鸭", "炭火", "火锅")  # 这些语境里的『烧炭』是生火，不是轻生
-_CHARCOAL_AFTER = ("烤", "火", "炉", "取暖", "生火", "煮", "泡", "茶")  # 『烧炭』之后紧跟这些 → 生火取暖，不是轻生
+_BBQ_CONTEXT = ("烧烤", "烤肉", "烤串", "烤鸭", "炭火", "火锅", "围炉", "煮茶")  # 这些语境里的『烧炭』是生火，不是轻生
+# 『烧炭』之后 3 字内出现用途词 → 生火取暖，不是轻生。只收明确的用途词——茶 / 煮 / 泡 也可能出现在
+# 告别场景（『想烧炭，泡最后一杯茶』），围炉煮茶靠前面的语境词识别
+_CHARCOAL_AFTER = ("烤", "火", "炉", "取暖", "生火")
 # 『受不了了，今晚就烧炭』——迫近式只认带时间词的；『冷了就烧炭』不算
 _CHARCOAL_TONIGHT = ("今晚", "今夜", "明天", "明晚", "等会", "等下", "一会", "待会", "马上", "夜里")
 _PIT_CONTEXT = ("个坑", "火坑", "大坑", "的坑", "这坑", "是坑", "陷阱", "浑水", "火海")  # 只收名词形式：『被公司坑了工资』的『坑』是动词
@@ -147,9 +150,12 @@ _CRISIS_GUARDS = {
     # 『想烧炭烤串』『想烧炭取暖』『要烧炭给烤炉生火』『烧烤店要烧炭』不算
     "想烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
     "要烧炭": {**_DESIRE_GUARD, "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
-    "就烧炭": {"prev_require": _CHARCOAL_TONIGHT, "require_window": 5, "after_exclude": _CHARCOAL_AFTER},
+    "就烧炭": {"prev_require": _CHARCOAL_TONIGHT, "require_window": 5,
+               "after_exclude": _CHARCOAL_AFTER, "context_exclude": _BBQ_CONTEXT},
     # 『一瓶安眠药』只有紧跟服食 / 囤积动作才算（吃了 / 吞了 / 囤了两瓶）；『想买瓶安眠药治失眠』不算
     "瓶安眠药": {"prev_require": ("吞", "吃", "灌", "服", "囤"), "require_window": 6},
+    # 『一瓶 / 一把安眠药下肚』才算；『一片安眠药下肚就困了』是失眠口语
+    "安眠药下肚": {"prev_require": ("瓶", "把", "盒"), "require_window": 2},
 }
 
 

@@ -56,35 +56,89 @@ _CLUSTER_COMPOUND_PRIORITY = [
     ("三电维修",           "O-居民生活服务"),
 ]
 
+# 亲属称谓：紧邻岁数之前的两个字里有这些字 → 那个岁数是家人的（『我爸65岁』『老公42岁』『相亲对象30岁』）
+_KINSHIP_PREFIX_CHARS = frozenset("爸妈父母爷奶哥姐弟妹叔婶舅姨婆公妻夫儿媳孩孙侣亲象友")
+
 
 # 终审 Critical 修复：'不想活'是危机信号，但紧随'得'/'在'时为过劳口语
 # （'不想活得这么累'/'不想活在父母的安排里'）不判危机；句末或紧随'了/下去/着'仍判危机
-_BUXIANGHUO_EXCLUDE_NEXT = ("得", "在")
+#
+# 危机词上下文守卫表（只增不改键）。只约束多义、或易与别的词复合成非危机含义的危机词；
+# 未列入的词保持纯子串判定。逐个出现位置检查，任一位置通过即命中（与『崩溃』遍历口径一致）。
+#   next_exclude  紧随字符命中 → 该位置不计（词尾/标点不命中任何项，自然通过）
+#   next_allow    白名单：紧随字符必须是句末语气词/标点/承接词，否则该位置不计
+#   prev_exclude  紧邻前一字命中 → 该位置不计
+#   degree_window 前方 N 字内含『得』（累得/气得/亏得…程度补语式夸张）→ 该位置不计
+#   neg_prefix    前置否定（不想去死）→ 该位置不计
+# 收紧只加守卫、不删词；每个守卫都必须有仍然命中的真信号孪生句（见 tests/test_crisis_safety.py）。
+_XIANGSI_FOLLOWERS = (  # 『想死』之后：真信号几乎总带句末语气词（我想死/想死了/想死的心都有）
+    "", "了", "啊", "呀", "吧", "呢", "的", "啦", "吗", "嘛", "哈", "哇", "哦", "唉", "哎",
+    "又", "但", "却", "都", "也", "就", "还", "过",
+    "。", "！", "？", "，", "、", "；", "…", "～", "~", "—", ".", "!", "?", ",", ";", " ", "\n",
+    "”", "’", "\"", "'", "）", ")", "」", "】",
+)
+_BUSINESS_SURVIVAL_PREV = ("司", "厂", "店", "业", "馆", "铺", "行", "社")  # 小公司/这家店 活不下去
+_CRISIS_GUARDS = {
+    # 『不想活得这么累』『不想活在父母的安排里』『不想活成他爸那样』——说的是生活方式
+    "不想活": {"next_exclude": ("得", "在", "成")},
+    "活不下去了": {"prev_exclude": _BUSINESS_SURVIVAL_PREV},
+    "活不下去": {"prev_exclude": _BUSINESS_SURVIVAL_PREV},
+    # 『减**轻生**活压力』『年轻生活方式』——轻生 作动词时几乎不被这些字跟随
+    "轻生": {"next_exclude": ("活", "理", "命", "产", "育", "态")},
+    "自杀": {"next_exclude": ("式", "小", "率", "案", "新", "事")},  # 自杀式降价/自杀小队/自杀率…
+    # 『想死你了』『想死磕』『累得想死』『不想死』放行；『我真的想死』『想死了』照常
+    "想死": {"next_allow": _XIANGSI_FOLLOWERS, "prev_exclude": ("不", "别", "没", "未", "得")},
+    "跳楼": {"next_exclude": ("价", "大", "式", "机"), "degree_window": 3},  # 跳楼价/亏得想跳楼
+    "上吊": {"prev_exclude": ("楼",), "next_exclude": ("灯", "着", "式")},  # 楼上吊着灯
+    # 否定式『不想去死』『不要去死』『不想一了百了』不是危机信号
+    "想去死": {"neg_prefix": True},
+    "要去死": {"neg_prefix": True},
+    "想一了百了": {"neg_prefix": True},
+    # 『烧炭』有职业含义（烧烤店），只收带意愿的短语形式
+    "想烧炭": {"neg_prefix": True},
+    "要烧炭": {"neg_prefix": True},
+}
+
+
+def _crisis_guard_pass(text: str, kw: str, idx: int, guard: dict) -> bool:
+    """危机词 kw 在 text 的 idx 处是否算真命中（各项含义见 _CRISIS_GUARDS）。"""
+    nxt = text[idx + len(kw): idx + len(kw) + 1]
+    prev = text[idx - 1] if idx else ""
+    if nxt in guard.get("next_exclude", ()):
+        return False
+    if prev and prev in guard.get("prev_exclude", ()):
+        return False
+    allow = guard.get("next_allow")
+    if allow is not None and nxt not in allow:
+        return False
+    window = guard.get("degree_window", 0)
+    if window and "得" in text[max(0, idx - window): idx]:
+        return False
+    if guard.get("neg_prefix") and _has_negation_prefix(text, idx):
+        return False
+    return True
 
 
 def _crisis_hit(situation_text: str, crisis_kw: list) -> list:
-    """匹配危机关键词。对'不想活'做上下文守卫：紧随'得'/'在'为过劳口语不判危机；
-    其余位置（句末、'不想活了/下去/着'等）及其它危机词正常子串判定。"""
+    """匹配危机关键词。_CRISIS_GUARDS 中的词逐个出现位置做上下文守卫，任一位置通过即命中；
+    其余词纯子串判定。"""
     hits = []
     for kw in crisis_kw:
         if kw not in situation_text:
             continue
-        if kw == "不想活":
-            start = 0
-            real_hit = False
-            while True:
-                idx = situation_text.find("不想活", start)
-                if idx == -1:
-                    break
-                nxt = situation_text[idx + 3: idx + 4]  # '不想活'紧随字符（句末为空串）
-                if nxt not in _BUXIANGHUO_EXCLUDE_NEXT:
-                    real_hit = True
-                    break
-                start = idx + 1
-            if real_hit:
-                hits.append(kw)
-        else:
+        guard = _CRISIS_GUARDS.get(kw)
+        if guard is None:
             hits.append(kw)
+            continue
+        start = 0
+        while True:
+            idx = situation_text.find(kw, start)
+            if idx == -1:
+                break
+            if _crisis_guard_pass(situation_text, kw, idx, guard):
+                hits.append(kw)
+                break
+            start = idx + 1
     return hits
 
 
@@ -114,13 +168,23 @@ def _exhaustion_hit(situation_text: str, exhaustion_kw: list) -> list:
     return hits
 
 
+# 量化尾缀透明：『没多少存款』『没什么存款』『没有一点存款』的否定落在 window 之外，隔着一个量词照样是否定
+_NEG_QUANTIFIER_TAILS = ("多少", "什么", "一点", "半点", "一分")
+
+
 def _has_negation_prefix(text: str, idx: int, window: int = 2) -> bool:
     """D1: 检查 idx 前 window 字符内是否含否定词（没/无/不/未/还没）。
 
     "还没" 整体优先（2字），其次逐字符检查单字否定。
     window=2 覆盖『没结婚』(前1字)和『不想结婚』『没有孩子』(前2字含否定)。
+    前缀以量化尾缀（多少/什么/一点/半点/一分）结尾时，尾缀视为透明、窗口顺延其长度：
+    『没多少存款』『没什么存款』判否定；『还有多少存款』仍为肯定。
     """
     prefix = text[max(0, idx - window): idx]
+    for tail in _NEG_QUANTIFIER_TAILS:
+        if prefix.endswith(tail):
+            prefix = text[max(0, idx - window - len(tail)): idx]
+            break
     if "还没" in prefix:
         return True
     negation_1char = {"没", "无", "不", "未"}
@@ -353,9 +417,11 @@ def triage(situation_text: str) -> dict:
             break
 
     # Age — D3: finditer 遍历所有岁数，取首个落在 14-80 区间者；跳过越界值（如孩子12岁）
+    # 亲属称谓紧邻岁数之前 → 说的是家人不是本人（『我爸65岁，我30岁』取 30）
     for age_match in re.finditer(r'(?<!\d)(\d{1,3})\s*岁', situation_text):
         age_val = int(age_match.group(1))
-        if 14 <= age_val <= 80:
+        before = situation_text[max(0, age_match.start() - 2): age_match.start()]
+        if 14 <= age_val <= 80 and not any(c in _KINSHIP_PREFIX_CHARS for c in before):
             extracted["age"] = age_val
             break
 
@@ -365,20 +431,34 @@ def triage(situation_text: str) -> dict:
                   "房贷": "有房贷", "攒": "有结余"}
     for kw, status in finance_kw.items():
         idx = situation_text.find(kw)
-        if idx != -1 and not _has_negation_prefix(situation_text, idx):
-            extracted["finances"] = status
-            break
+        if idx == -1 or _has_negation_prefix(situation_text, idx):
+            continue
+        # 『攒不下钱』『攒不到』——『攒』的否定在动词之后，同样不是有结余
+        if kw == "攒" and situation_text[idx + 1: idx + 2] in ("不", "没", "无", "未"):
+            continue
+        extracted["finances"] = status
+        break
 
-    # Family — D1: 否定守卫
-    # 防『没结婚』→已婚、『没孩子』→有孩子 等捏造相反状态
+    # Family — D1: 否定守卫 + 意愿守卫
+    # 防『没结婚』→已婚、『没孩子』→有孩子 等捏造相反状态；
+    # 也防『想找对象』『想结婚』『要孩子』『生孩子』——"想要而还没有"不是已有
     family_kw = {"妻子": "有伴侣", "老公": "有伴侣", "对象": "有伴侣",
                  "孩子": "有孩子", "父母": "有父母", "单身": "单身", "结婚": "已婚",
                  "相亲": "单身"}
     for kw, status in family_kw.items():
         idx = situation_text.find(kw)
-        if idx != -1 and not _has_negation_prefix(situation_text, idx):
-            extracted["family"] = status
-            break
+        if idx == -1 or _has_negation_prefix(situation_text, idx):
+            continue
+        before = situation_text[max(0, idx - 2): idx]  # 窗口 2——『刚找了个对象』『生了孩子』不受影响
+        wanting = {
+            "对象": before.endswith("找"),
+            "结婚": "想" in before,
+            "孩子": "要" in before or before.endswith("生") or before == "生个",
+        }.get(kw, False)
+        if wanting:
+            continue
+        extracted["family"] = status
+        break
 
     # Emotional state
     if exhaustion_hit:

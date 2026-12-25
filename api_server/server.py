@@ -71,7 +71,17 @@ async def consult(request):
     except Exception:
         return ChineseJSONResponse({"error": "请求体必须是 JSON"}, status_code=400)
 
-    situation = (body.get("situation") or "").strip()
+    # 壳层类型守卫：引擎只认字符串 situation（F2），适配层不能让它带着非字符串进引擎而 500
+    if not isinstance(body, dict):
+        return ChineseJSONResponse(
+            {"error": "请求体必须是 JSON 对象：{\"situation\": \"...\", \"mode\": \"intake|analyze\"}"},
+            status_code=400,
+        )
+
+    situation = body.get("situation")
+    if situation is not None and not isinstance(situation, str):
+        return ChineseJSONResponse({"error": "situation 必须是字符串（用户的原话）"}, status_code=400)
+    situation = (situation or "").strip()
     mode = body.get("mode", "intake")
 
     if not situation:

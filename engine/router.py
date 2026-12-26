@@ -709,13 +709,22 @@ _CUE_SCORING_BRIDGE = {"拖欠工资": "欠薪", "工资拖欠": "欠薪", "发�
                        "逼我辞职": "裁员", "逼着辞职": "裁员", "逼人辞职": "裁员", "被迫辞职": "裁员", "变相裁员": "裁员",
                        "要求主动辞职": "裁员", "让我主动辞职": "裁员", "被要求辞职": "裁员", "要求我们主动辞职": "裁员",
                        "裁了我": "裁员", "裁了我们": "裁员",
-                       "欠工资": "欠薪", "没发工资": "欠薪", "不发工资": "欠薪", "工资没发": "欠薪", "拖欠我们工资": "欠薪"}
+                       "欠工资": "欠薪", "没发工资": "欠薪", "不发工资": "欠薪", "工资没发": "欠薪", "拖欠我们工资": "欠薪",
+                       "工资一直没发": "欠薪", "工资也没发": "欠薪", "工资还没发": "欠薪", "工资没发过": "欠薪",
+                       "店关了": "关店", "关了店": "关店", "把店关了": "关店", "关掉店": "关店", "把店关掉": "关店",
+                       "生意不好做": "生意难做", "生意不好": "生意难做", "生意冷清": "生意难做",
+                       "生意越来越差": "生意难做", "没生意": "生意难做"}
+
+
+def _hard_times_bridge_pairs(situation: str) -> list:
+    """换算表里在用户话中出现的那几条。打分时比固定词多加一档：『工资一直没发』要靠换算过来的『欠薪』
+    才排得过同样写着『工资』的旧篇目，系列才带得出来。"""
+    return [(cue, word) for cue, word in _CUE_SCORING_BRIDGE.items() if cue in situation]
 
 
 def _hard_times_scoring_pairs(situation: str) -> list:
     """(用户话里的词, 文章里的词)——用户说『拖欠工资』，去查文章里写了『欠薪』的。"""
-    return [(w, w) for w in _HARD_TIMES_SCORING_WORDS] + \
-        [(cue, word) for cue, word in _CUE_SCORING_BRIDGE.items() if cue in situation]
+    return [(w, w) for w in _HARD_TIMES_SCORING_WORDS] + _hard_times_bridge_pairs(situation)
 
 
 # 『寒冬重读』系列在启发库里的位置（path 相对于 inspiration/ 根目录）
@@ -751,20 +760,26 @@ _FINANCE_TIGHT_AFTER = ("快见底", "见底", "见了底", "不多", "不多了
                         "清零", "归零", "贴进", "垫进", "垫付", "搭进", "填进", "砸手里", "取不出", "被冻结", "冻结了", "烧完",
                         "透支了", "被骗", "骗走", "被转走", "借出", "借给", "还债", "还账",
                         "付首付", "付了首付", "付个首付", "交首付", "交了首付", "凑首付", "凑了首付", "还首付",
-                        "剩个零头", "剩零头")
+                        "剩个零头", "剩零头",
+                        # 第八轮终审：钱不够用、空了、耗尽、只够撑——与『快见底』同族
+                        "不够用", "不够花", "不够生活", "不够吃饭", "不够养家", "不够糊口", "不够交", "不够还",
+                        "不够治病", "不够看病", "不够付房租", "不够租房", "不太够", "不大够", "只够",
+                        "撑不住", "撑不了", "撑不到", "撑不过", "空了", "清空", "耗尽", "不剩多少", "没剩下多少", "紧张")
 _FINANCE_TIGHT_BEFORE = ("花光", "用光", "花完", "用完", "掏空", "赔光", "亏光", "败光", "输光",
                          "亏了", "亏掉", "赔了", "赔掉", "赔进", "折进", "套牢", "贴进", "垫进", "搭进", "填进", "透支了")
 _FINANCE_TIGHT_OWN_SUBJECT = ("利息", "收益", "分红", "利率")   # 『存款利息花光了』——花光的是利息；『利率归零』说的是利率
 _FINANCE_TIGHT_WINDOW = 12
 # 这几个不被后面的缓和说法抵消。『就剩』只在后面是『一点 / 这么点 / 个零头』时才算强
 _FINANCE_TIGHT_STRONG = ("只剩", "就剩一点", "就剩这么", "就剩这些", "就剩个零头", "告急", "勉强", "所剩无几")
-# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没』不算（『不多，不够用』），『够呛』不算，
+# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没 / 不太 / 只』不算（『不多，不够用』『存款只够吃饭』），『够呛』不算，
 # 反问也不算（『不多，怎么够花』）；『还债之后还剩不少』『用了不少，还有大半』也是缓和
-_FINANCE_TIGHT_RELIEF = re.compile(r"(?<![不没])够(?!呛)|还(?:剩|有)(?:不少|很多|好多|大半|多半|多数)")
+_FINANCE_TIGHT_RELIEF = re.compile(r"(?<![不没只])(?<!不太)(?<!不大)够(?!呛)|还(?:剩|有)(?:不少|很多|好多|大半|多半|多数)")
 _FINANCE_NO_RELIEF = re.compile(r"(怎么|哪|咋|凭什么|拿什么)$")
 # 钱又回来了（『存款亏了又赚回来了』『存款被骗过，现在又攒回来了』）：与缓和说法同一待遇，只抵消弱限定词
-_FINANCE_RECOVERED = re.compile(r"攒回来|赚回来|挣回来|补回来|还回来了|回本|翻本|回血")
-_FINANCE_OTHER_SUBJECT = ("信用卡", "房贷", "车贷", "工资", "奖金", "花呗", "网贷", "外债", "借款", "利息", "理财")
+_FINANCE_RECOVERED = re.compile(r"攒回来|赚回来|挣回来|补回来|还回来了|回本|翻本|回血|就还|会还|能还|解套")
+# 下一小句说的是别的钱：信用卡、贷款、利息，还有股票 / 基金 / 门店的亏损（『存款有二十万，股票亏了一半』）
+_FINANCE_OTHER_SUBJECT = ("信用卡", "房贷", "车贷", "工资", "奖金", "花呗", "网贷", "外债", "借款", "利息", "理财",
+                         "股票", "基金", "期货", "证券", "股市", "币", "门店", "店", "公司", "生意", "投资", "黄金")
 _FINANCE_QUESTION_AFTER = re.compile(r"^(了吗|了没|了没有|了么|了嘛|吗|嘛|么)")   # 『存款花光了吗』『存款亏了吗』是问句，不是陈述
 _FINANCE_QUESTION_END = re.compile(r"(吗|[?？])$")                               # 『存款赔了不少吗』整句是问
 
@@ -1254,6 +1269,9 @@ def get_marxism_inspiration(situation: str, cluster: str = None, limit: int = 2)
         for word, written in [(w, w) for w in situation_keywords] + _hard_times_scoring_pairs(situation):
             if word in situation_lower and written in excerpt_zone:
                 score += 2
+        for word, written in _hard_times_bridge_pairs(situation):   # 用户话里的处境说法换算过来的：再加一档
+            if word in situation_lower and written in excerpt_zone:
+                score += 2
 
         # Cluster keyword boost
         if cluster and cluster in cluster_keywords:
@@ -1358,6 +1376,9 @@ def get_deng_inspiration(situation: str, cluster: str = None, limit: int = 2) ->
                               "学习", "合作", "合伙", "未来", "趋势", "被替代", "AI",
                               "纠结", "犹豫", "不知道", "怎么选", "准备"]
         for word, written in [(w, w) for w in situation_keywords] + _hard_times_scoring_pairs(situation):
+            if word in situation_lower and written in excerpt_zone:
+                score += 2
+        for word, written in _hard_times_bridge_pairs(situation):   # 用户话里的处境说法换算过来的：再加一档
             if word in situation_lower and written in excerpt_zone:
                 score += 2
 
@@ -1474,6 +1495,9 @@ def _score_cached_inspiration(base_dir, situation, cluster, limit):
             continue   # 普通句：结果与加入系列之前一致
         score = 0
         for word, written in [(w, w) for w in situation_keywords] + _hard_times_scoring_pairs(situation):
+            if word in situation_lower and written in zone:
+                score += 2
+        for word, written in _hard_times_bridge_pairs(situation):   # 用户话里的处境说法换算过来的：再加一档
             if word in situation_lower and written in zone:
                 score += 2
         if cluster and cluster in cluster_keywords:

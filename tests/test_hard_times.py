@@ -691,10 +691,26 @@ class TestHardTimesFinances(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 
+    def test_not_enough_empty_and_barely_is_tight_too(self):
+        # 第八轮终审：『钱不够用 / 空了 / 耗尽 / 只够撑』一族——此前仍判『有结余』并捏造『经济缓冲』
+        for text in ("存款不够用了", "存款不够花", "存款不太够用", "存款不够生活", "存款只够吃饭了", "存款只够撑一个月",
+                     "存款撑不到下个月", "存款快撑不住了", "存款撑不了多久", "存款空了", "存款快空了", "存款清空了",
+                     "存款被清空了", "存款耗尽了", "存款不剩多少了", "存款没剩下多少", "存款不够还房贷", "存款很紧张"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+        # 孪生句：亏损小句说的是别的钱（股票 / 基金 / 门店），或者『不够』说的是买房买车，或者钱马上回来 / 解套了
+        for text in ("存款有二十万，股票亏了一半", "存款有二十万，基金亏了一半", "存款还有八万，股票套牢了两万",
+                     "存款有二十万。股票亏了一半", "存款有二十万，期货亏了一半", "存款有二十万，币圈归零了",
+                     "存款有二十万，门店亏了一半", "存款没动，股票亏了一半", "存款够撑到下个月发工资", "存款不多但够撑半年",
+                     "存款不够买房，但够生活", "存款借给亲戚应急，下个月就还", "存款被套过，今年解套了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
     def test_tight_finances_never_becomes_a_strength(self):
         # v1.8.1 及之前：『存款快见底』→ 有结余 → 捏造出『有一定的经济缓冲』
         for text in (UNEMPLOYED, "花光了存款，现在很迷茫", "掏空了存款付首付，现在很迷茫",
-                     "存款都赔进去了，现在很迷茫", "存款越来越少，现在很迷茫"):
+                     "存款都赔进去了，现在很迷茫", "存款越来越少，现在很迷茫", "存款不够用了，现在很迷茫",
+                     "存款只够撑一个月，现在很迷茫"):
             with self.subTest(text=text):
                 d = consult(text, "analyze")
                 strengths = d["knowledge_context"]["user_strengths"]
@@ -770,6 +786,16 @@ class TestHardTimesToolkit(unittest.TestCase):
         for text, cluster in ((CLOSE_SHOP, "L-商贸零售与餐饮住宿"), ("公司倒闭了，员工工资还没结", "L-商贸零售与餐饮住宿")):
             with self.subTest(text=text):
                 hits = router.get_mao_inspiration(text, cluster, limit=3)
+                self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)
+
+    def test_inspiration_retrieval_follows_the_new_cue_wordings(self):
+        # 第八轮终审：词表刚收的『工资一直没发』『店关了』，换算表没跟上，检索带不出系列；
+        # 『生意不好做』『店里没生意』这一族口语此前的检索证据也没有
+        for text in ("工资一直没发", "工资也没发，怎么办", "工资还没发", "店关了", "关了店", "把店关了",
+                     "生意不好做，房租都交不起", "最近生意不好", "生意冷清", "店里没生意", "生意越来越差"):
+            with self.subTest(text=text):
+                self.assertTrue(router._hard_times_evidence(text), text)
+                hits = router.get_mao_inspiration(text, None, limit=3)
                 self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)
 
     def test_ordinary_queries_do_not_surface_the_series(self):

@@ -852,6 +852,40 @@ class TestHardTimesRouting(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
 
+    def test_head_count_exemption_needs_me_not_my_kin(self):
+        # 增量确认（A 审查员）：『名单里有我哥』『通知了我弟』点到的是亲属，不是我
+        for text in ("公司裁了三十个人，名单里有我哥", "这次裁了八个人，通知了我弟", "公司裁了三十个人，名单里有我朋友",
+                     "裁了五个人，名单里有我妈", "公司裁员三十人，通知了我爸", "裁了五个人，我在名单之外"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("这次裁了十个人，名单里有我和我哥", ["裁了"]), ("这次裁了八个人，通知了我以及老张", ["裁了"]),
+                               ("裁了五个人，我在名单上", ["裁了"]), ("公司裁员三十人，我们仨就是其中的三个", ["裁员"]),
+                               ("公司裁员三十人，我们俩都收到了通知", ["裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_more_organisational_units_and_a_bare_question_particle(self):
+        # 增量确认（A 审查员）：组织单元的长尾；处境词后面裸『吗 / 么 / 呢』是问句
+        for text in ("网点在裁员", "校区在裁员", "院区在裁员", "基地在裁员", "站点在裁员",
+                     "店关了吗", "失业吗", "降薪吗", "关店吗", "店关了么", "厂关了没", "公司倒闭吗"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("我们网点在裁员，我也在名单上", ["裁员"]), ("网点裁员了", ["裁员"]), ("我在网点被裁了", ["被裁"]),
+                               ("店关了，人也轻松了", ["店关了"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_dissuasion_long_tail_and_performance_optimized(self):
+        # 增量确认（A 审查员）：劝止的语序长尾；『绩效被公司优化了』的宾语不是人
+        for text in ("劝我别把店关了", "家人劝我别把店关了", "你别跟着劝我把店关了", "他劝我把店关了，我犹豫", "爸妈劝我关店，我还没决定",
+                     "绩效被公司优化了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("房东逼我把店关了", ["把店关了"]), ("我别无选择只能把店关了", ["把店关了"]),
+                               ("劝我别把店关了，可我还是把店关了", ["把店关了"]), ("领导劝退我", ["劝退"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
     def test_every_other_person_word_blocks_the_simplest_sentence(self):
         # 词表本身钉在这里：改丢任何一个词，或者多收一个自称词，这里都会报警
         self.assertEqual(tuple(sorted(router._CUE_OTHER_PERSON)), _OTHER_PERSON_WORDS)
@@ -976,6 +1010,17 @@ class TestHardTimesFinances(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "紧张")
         for text in ("存款被套过，今年解套了", "存款被套了，上个月已经解套", "存款被套过，后来解套了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
+    def test_breaking_even_needs_to_be_a_fact_too(self):
+        # 增量复核（B 审查员）：『盼着回本』『会赚回来的』与『希望早点解套』同类——愿望不是钱回来了
+        for text in ("存款亏了，盼着回本", "存款亏了，希望早点回本", "存款亏了一半，不知道什么时候能回本", "存款亏了，会赚回来的",
+                     "存款亏了，慢慢能赚回来", "存款亏了，想赚回来", "存款亏了，盼着赚回来", "存款亏了，等回本了再说"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+        for text in ("存款亏了，回本了", "存款被套过，今年回本了", "存款亏了又赚回来了", "存款被骗过，现在又攒回来了",
+                     "存款亏了，后来回本了", "存款亏了，翻本了", "存款亏了，总算翻本了"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 

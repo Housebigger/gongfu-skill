@@ -4,9 +4,10 @@
   1. 每条标了【原文】的直引，必须逐字出自它自己标注的那一篇原文：各段顺序不变，
      省略号两侧在原文里相隔不超过 MAX_OMIT_GAP 字；标注的那一篇必须列在该篇头部的「原文对应」里
      （只拿全部锚点拼成一个大语料来查是不够的——那样把乙篇的话标成甲篇也能过）；
+     出处行没有点明「题解 / 题注 / 注释」的，直引必须出自正文（题解和文末注释是编者的话，不是毛泽东的正文）；
   2. 文内每个相对链接的目标必须真实存在（防死链）；
   3. 六篇正文沿用长文骨架，且「说明」段前 800 字内点明适用处境词（引擎检索只看标题 + 正文前 800 字）；
-  4. 引用块（>）只用于带日期的外部声明，文字必须与战略库时局快照逐字一致。
+  4. 带日期的外部声明（引用块，或正文里点了说话的人又用引号引的话）必须与战略库时局快照逐字一致。
 """
 
 import re
@@ -59,6 +60,16 @@ def _reference_text(number: str) -> str:
     return matches[0].read_text(encoding="utf-8")
 
 
+# 原文文件的版式：开头的「> 」行是题解，文末「注　　释」之后是注释——都是编者的话
+_NOTE_HEADING_RE = re.compile(r"^\s*注\s*释\s*$", re.M)
+
+
+def _reference_body(text: str) -> str:
+    """去掉题解和文末注释，只留毛泽东的正文。"""
+    text = _NOTE_HEADING_RE.split(text)[0]
+    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(">"))
+
+
 def _anchor_numbers(text: str):
     """从头部「原文对应」块里取主线编号（如「主线编号 006」）。"""
     return re.findall(r"主线编号 (\d{3})", text)
@@ -71,15 +82,17 @@ _QUOTE_RE = re.compile(_TAG + r"\s*\u201c(.*?)\u201d(?=\s*(?:\||" + _TAG + r"|$)
 # 出处行：（《篇名》），可以带一句说明，如（《反对本本主义》题注所引）
 _ATTRIBUTION_RE = re.compile(r"^（(《.*》)(.*?)）$")
 _TITLE_IN_PROSE_RE = re.compile(r"《([^《》\u3008\u3009]+)》")
+# 出处行的说明里点了这几个词，才允许到题解和注释里去找这句话
+_EDITORIAL_RE = re.compile(r"题解|题注|注释")
 
 
 def _attributed_quotes(text: str):
-    """产出 (行号, [引文片段], 标注篇名)。
+    """产出 (行号, [引文片段], 标注篇名, 出处说明)。
 
     标注约定：
       - 正文行首的直引：往下找第一个非空行（跳过空行和连着的其他直引行），它必须是「（《篇名》）」——
         连着引同一篇的几条直引共用这一个出处行；
-      - 表格单元格里的直引：以表格上方那一段里点到的篇名为准。
+      - 表格单元格里的直引：以表格上方那一段里点到的篇名为准（没有出处说明）。
     每个引文内的「……」拆成多段，由测试按原顺序和间距核对。
     """
     lines = text.split("\n")
@@ -97,8 +110,8 @@ def _attributed_quotes(text: str):
             continue
         quotes = _QUOTE_RE.findall(line)
         if len(quotes) != tags:
-            yield lineno, None, None  # 有【原文】后面没跟着 “…” 引文——由测试报错
-        source = None
+            yield lineno, None, None, ""
+        source, note = "", ""
         if lineno in table_starts:
             idx = table_starts[lineno] - 2  # 表格上一行（跳过空行）
             while idx >= 0 and not lines[idx].strip():
@@ -109,17 +122,17 @@ def _attributed_quotes(text: str):
                 idx -= 1
             known = [t for t in _TITLE_IN_PROSE_RE.findall("\n".join(paragraph))
                      if _norm_title(t) in _REFERENCE_TITLES]
-            source = known[-1] if known else None
+            source = known[-1] if known else ""
         else:
             idx = lineno  # 下一行
             while idx < len(lines) and (not lines[idx].strip() or lines[idx].lstrip().startswith(_TAG)):
                 idx += 1
             match = _ATTRIBUTION_RE.match(lines[idx].strip()) if idx < len(lines) else None
             if match:
-                source = match.group(1)[1:-1]
+                source, note = match.group(1)[1:-1], match.group(2)
         for quote in quotes:
             pieces = [p.strip() for p in quote.split("……") if p.strip()]
-            yield lineno, pieces, source
+            yield lineno, pieces, source, note
 
 
 def _pieces_in_order(reference: str, pieces, max_gap: int) -> bool:
@@ -149,10 +162,10 @@ class TestHardTimesQuotes(unittest.TestCase):
         for note in _series_notes():
             text = note.read_text(encoding="utf-8")
             anchors = _anchor_numbers(text)
-            for lineno, pieces, source in _attributed_quotes(text):
+            for lineno, pieces, source, note_text in _attributed_quotes(text):
                 where = f"{note.name}:{lineno}"
                 self.assertIsNotNone(pieces, f"{where}: 有【原文】标记，后面却没有紧跟 “…” 引文")
-                self.assertIsNotNone(
+                self.assertTrue(
                     source,
                     f"{where}: 直引没有标注出处——正文里的直引，下面一行写（《篇名》）或与上一条共用出处行；"
                     f"表格里的直引，在表格上方那一段点明篇名")
@@ -161,13 +174,29 @@ class TestHardTimesQuotes(unittest.TestCase):
                 self.assertIn(number, anchors,
                               f"{where}: 引了《{source}》，但本篇头部「原文对应」没有列主线编号 {number}")
                 reference = _reference_text(number)
+                if not _EDITORIAL_RE.search(note_text):
+                    reference = _reference_body(reference)
                 self.assertTrue(
                     _pieces_in_order(reference, pieces, MAX_OMIT_GAP),
-                    f"{where}: 直引在《{source}》（{number}）里按顺序找不到，或省略号两侧相隔超过 "
-                    f"{MAX_OMIT_GAP} 字：{'……'.join(pieces)!r}")
+                    f"{where}: 直引在《{source}》（{number}）的正文里按顺序找不到，或省略号两侧相隔超过 "
+                    f"{MAX_OMIT_GAP} 字：{'……'.join(pieces)!r}"
+                    + ("" if _EDITORIAL_RE.search(note_text) else "（题解或注释里的话，出处行要写明「题解所引 / 题注所引 / 注释所引」）"))
                 checked += 1
         # 六篇里每篇都直引了原文；一条都没有说明标记约定被破坏了
         self.assertGreater(checked, 0, "系列里没有任何【原文】直引——标记约定被破坏了")
+
+    def test_editorial_notes_cannot_pass_as_body_text(self):
+        """编者的话（题解、文末注释）不能冒充正文：出处行没点明的话，只能在正文里找到。"""
+        ref = _reference_text("067")
+        note_quote = ["精简机关，充实连队，加强基层"]
+        self.assertTrue(_pieces_in_order(ref, note_quote, MAX_OMIT_GAP))       # 注释〔1〕里确实有
+        self.assertFalse(_pieces_in_order(_reference_body(ref), note_quote, MAX_OMIT_GAP))
+        body_quote = ["气候变化了，衣服必须随着变化。"]
+        self.assertTrue(_pieces_in_order(_reference_body(ref), body_quote, MAX_OMIT_GAP))
+        self.assertTrue(_EDITORIAL_RE.search("注释所引"))
+        self.assertTrue(_EDITORIAL_RE.search("题解所引"))
+        self.assertTrue(_EDITORIAL_RE.search("题注所引"))
+        self.assertFalse(_EDITORIAL_RE.search("第二段"))
 
     def test_order_and_gap_check_has_teeth(self):
         """规矩 1 的检查本身要能抓住「顺序颠倒」和「隔着半篇拼起来」。"""
@@ -224,11 +253,14 @@ class TestHardTimesSkeleton(unittest.TestCase):
 
 
 class TestExternalQuotes(unittest.TestCase):
-    """规矩 4：系列里唯一允许的非原文直引，是带日期的外部声明（ht04 引的行业协会声明两句），
-    它们必须与战略库时局快照里已核对过的文字逐字一致——系列自己不另存一份未经核对的版本。"""
+    """规矩 4：带日期的外部声明——引用块里的，以及正文里点了说话的人又用引号引的——
+    必须与战略库时局快照里已核对过的文字逐字一致；系列自己不另存一份未经核对的版本。"""
 
     SNAPSHOT = (REPO_ROOT / "strategy" / "semiconductor_outlook"
                 / "10-时局更新-美国出口管制现代化法案与各方反应.md")
+    # 外部说话的人：正文行里点到他们、又用引号引了话，这句话就要受检
+    SPEAKER_WORDS = ("协会", "锐评", "商务部", "阿斯麦", "欧盟", "外交部", "议员", "总统", "特朗普")
+    INLINE_QUOTE_RE = re.compile("\u201c([^\u201d]{8,})\u201d")
 
     def test_block_quotes_match_the_strategy_snapshot(self):
         snapshot = self.SNAPSHOT.read_text(encoding="utf-8")
@@ -238,6 +270,21 @@ class TestExternalQuotes(unittest.TestCase):
                     quoted = line[2:].strip()
                     self.assertIn(quoted, snapshot,
                                   f"{note.name}:{lineno}: 引用块与战略库时局快照不一致：{quoted!r}")
+
+    def test_inline_external_quotes_match_the_strategy_snapshot(self):
+        snapshot = self.SNAPSHOT.read_text(encoding="utf-8")
+        checked = 0
+        for note in _series_notes():
+            for lineno, line in enumerate(note.read_text(encoding="utf-8").split("\n"), 1):
+                if line.startswith("> ") or _TAG in line:
+                    continue
+                if not any(word in line for word in self.SPEAKER_WORDS):
+                    continue
+                for fragment in self.INLINE_QUOTE_RE.findall(line):
+                    checked += 1
+                    self.assertIn(fragment, snapshot,
+                                  f"{note.name}:{lineno}: 正文里的外部引语与战略库时局快照不一致：{fragment!r}")
+        self.assertGreater(checked, 0, "系列里没有行内的外部引语——检查对象丢了，规则需要重新确认")
 
 
 if __name__ == "__main__":

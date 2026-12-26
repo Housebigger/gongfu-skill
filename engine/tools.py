@@ -431,7 +431,7 @@ def _identify_strengths(info: dict, situation: str) -> list:
         strengths.append(f"在{info['cluster']}有行业经验——这是你的底牌，不是包袱")
     if info.get("family") and info["family"] in ("有伴侣", "已婚"):
         strengths.append("有家人在身边——不管态度如何，你不是一个人")
-    if info.get("finances") and info["finances"] in ("有结余", "有存款"):
+    if info.get("finances") == "有结余":   # 『紧张』『负债』『月光』都不算——只认真有结余
         strengths.append("有一定的经济缓冲——这给你试错的空间")
     if any(kw in situation for kw in ["学了", "考了", "在学", "在考", "考了证", "学过"]):
         strengths.append("已经在学新东西了——你比自以为的更努力")

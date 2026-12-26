@@ -7,6 +7,7 @@
   3. 财务诚实性：『存款快见底』『存款不多』不再被判成『有结余』而捏造出『经济缓冲』这个优势。
 """
 
+import re
 import unittest
 
 from tests import bootstrap  # noqa: F401 —— 加载引擎（合成包方式）
@@ -124,6 +125,105 @@ class TestHardTimesRouting(unittest.TestCase):
         self.assertEqual(self._cues("以前想过如果有一天失业了就回老家，现在真的失业了"), ["失业"])
         self.assertEqual(self._cues("公司倒闭了我失业了"), ["失业", "倒闭"])
 
+    # ── 第二轮终审（NOT_READY）用来攻破守卫的句子 ────────────────────────────
+
+    def test_own_layoff_is_current_even_when_the_boss_is_named(self):
+        # 施事者在句子里（老板 / 领导 / 公司），受事仍是我：被字句省略主语、把字句、动词后带『了我』
+        for text, expected in (("被老板辞退了", ["辞退"]), ("被老板裁员了", ["裁员"]), ("被领导降薪了", ["降薪"]),
+                               ("结果被老板辞退了", ["辞退"]), ("老板把我裁了", ["把我裁了"]),
+                               ("领导把我裁了", ["把我裁了"]), ("上周老板把我裁了，赔偿还没谈好", ["把我裁了"]),
+                               ("公司把我辞退了", ["把我辞退了"]), ("单位把我优化掉了", ["把我优化掉"]),
+                               ("老板把我开除了", ["把我开除了"]), ("被公司开除了", ["开除"]),
+                               ("老板辞退了我", ["辞退"]), ("我和同事一起被裁员了", ["被裁员"]),
+                               ("老板欠薪三个月了", ["欠薪"]), ("老板拖欠工资两个月", ["拖欠工资"]),
+                               ("这个月工资发不出来", ["工资发不出"]), ("店里没有订单", ["没有订单"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        # 端到端：v1.9.0 的用例 7 承诺这句话不再空转
+        self.assertEqual(routed("老板把我裁了")["route_to"], ["problem-diagnosis"])
+        self.assertIn("处境：把我裁了", consult("老板把我裁了，很迷茫")["user_profile"])
+
+    def test_someone_else_stays_someone_else(self):
+        # 他称词才是受事：『我朋友』『我同事』是领属，不是『我和同事』的联合主语
+        for text in ("朋友被老板辞退了", "我朋友被裁员了", "我同事失业了", "我妈被辞退了", "儿子的公司倒闭了",
+                     "他被公司开除了", "老板把我朋友裁了", "隔壁老王的店撑不住了", "你失业了？",
+                     "我负责辞退员工", "公司要辞退一批人", "公司让我提辞退名单", "被学校开除了学籍"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_every_hypothesis_word_counts_across_the_whole_clause(self):
+        # 『就算 / 即便 / 假设 / 倘使 / 纵使 / 真到了…那天』也是假设；假设词离得再远（超过 30 字）也算
+        for text in ("就算不景气我也撑得住", "即便被裁我也不怕", "假设店里倒闭了怎么办", "倘使失业了怎么办",
+                     "纵使降薪了也不离职", "真到了关店那天再说",
+                     "如果今年旺季再不来加上房东又涨租和隔壁新开的店低价抢客源那真的只能关店了",
+                     "万一疫情再反复加上订单继续往下掉资金链撑不到年底那工厂只能倒闭了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：没有假设词的长小句，是真的撑不下去
+        self.assertEqual(self._cues("旺季没来房东又涨租隔壁还低价抢客源我只能关店了"), ["关店"])
+
+    def test_past_situation_that_is_over_is_not_current(self):
+        # 过去时间词 + 已翻篇的迹象（后来 / 上岸 / 回暖 / 找到新工作 / 有始有终的一段 / 过了一次）→ 不记
+        for text in ("去年被裁员，三个月后就找到新工作了", "前年失业过一次，后来上岸了", "去年失业了三个月",
+                     "之前被裁过一次", "去年行业不景气，今年回暖了", "以前店里生意难做，今年好多了",
+                     "我刚入职，之前待的上家倒闭了", "去年降薪了，今年恢复了", "我失业过，知道那种感觉"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_past_time_word_alone_does_not_hide_a_current_situation(self):
+        # 孪生句：事情发生在过去，人还在难处里
+        for text, expected in (("去年被裁员，至今没找到工作", ["被裁员", "没找到工作"]),
+                               ("去年年底被裁员了，一直很迷茫", ["被裁员"]),
+                               ("去年失业了，到现在还没缓过来", ["失业"]),
+                               ("去年被裁员了，现在很迷茫", ["被裁员"]),
+                               ("去年降薪了，今年又降了", ["降薪"]),
+                               ("失业过两个月，现在还在找", ["失业"]),
+                               ("去年失业过，今年又失业了", ["失业"]),
+                               # 『后来』『如今』本身不是翻篇的迹象
+                               ("去年被裁员，后来做了点小生意，又亏了，现在很迷茫", ["被裁员"]),
+                               ("去年失业了，如今很迷茫", ["失业"]), ("后来我开了家店，去年又倒闭了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_unrealized_situation_is_not_current_whichever_way_it_is_said(self):
+        # 『快 X 了』『要给我 X 了』『会 X』『眼看要 X 了』都是还没发生
+        for text in ("公司效益不好，我快失业了", "店里快倒闭了", "老板要给我降薪了", "眼看要关店了",
+                     "再这样下去要降薪了", "这样下去会失业", "马上要被裁员了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：『快撑不住了』是正在恶化的现状，不是未然
+        self.assertEqual(self._cues("店里快撑不住了"), ["撑不住"])
+        self.assertEqual(self._cues("被迫降薪了"), ["降薪"])
+
+    def test_media_and_statistics_are_not_the_users_situation(self):
+        for text in ("电视上说制造业不景气", "报纸上登了工厂倒闭的消息", "朋友圈都在转裁员新闻",
+                     "抖音上都在说大裁员", "群里都在传公司要倒闭", "刷到好多裁员的消息", "失业率那么高"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：『失业金』『失业保险』本身不是打听
+        for text in ("靠失业金生活", "失业保险到期了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), ["失业"])
+
+    def test_benefit_paperwork_is_a_topic(self):
+        for text in ("失业保险怎么领", "失业金怎么申请", "失业登记的流程是什么"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_verb_not_verb_dilemma_is_current(self):
+        # 『关不关店』：处境词的首字补全了正反问，不是否认
+        for text, expected in (("我很纠结关不关店", ["关店"]), ("降不降薪还没定", ["降薪"]), ("裁不裁员还不确定", ["裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_worry_that_came_true_is_current(self):
+        for text, expected in (("担心了好几个月结果真的被裁员了", ["被裁员"]), ("担心了很久终于失业了", ["失业"]),
+                               ("怕什么来什么真被裁了", ["被裁"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        # 孪生句：还只是担心
+        self.assertEqual(self._cues("很担心真的会裁员"), [])
+
     def test_layoff_and_wage_synonyms_are_cues(self):
         for text, expected in (("公司把我裁了", ["把我裁了"]), ("被辞退了", ["被辞退"]), ("被解雇了", ["被解雇"]),
                                ("下岗了", ["下岗"]), ("拖欠工资三个月", ["拖欠工资"]), ("工资拖欠三个月", ["工资拖欠"]),
@@ -153,7 +253,11 @@ class TestHardTimesFinances(unittest.TestCase):
     def test_draining_savings_read_as_tight(self):
         for text in ("存款快见底", "存款不多，要省着点花", "有点存款，快花光了",
                      "每月结余不多", "攒的钱快没了", "存款所剩无几",
-                     "存款告急", "存款只剩下一点点", "存款只剩一点", "结余勉强够用"):
+                     "存款告急", "存款只剩下一点点", "存款只剩一点", "结余勉强够用",
+                     # 限定词在前：『花光了存款』——钱已经没了，不是有结余
+                     "花光了存款", "掏空了存款付首付，现在月薪一万", "存款花完了",
+                     # 弱限定词后面的『够』被否定：『不多，不够用』
+                     "存款不多，不够用", "有点存款，很快要用完了"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "紧张")
 
@@ -162,7 +266,9 @@ class TestHardTimesFinances(unittest.TestCase):
         # 或者限定词说的是别的东西（信用卡），或者紧跟着缓和的说法（够用三年）
         for text in ("有存款，够用两年", "这些年攒了点钱", "存款有二十万", "每月有结余", "还有点存款",
                      "存款不多但够用三年", "存款不多，但都是定期，利息够生活",
-                     "存款三万，信用卡花光了", "存款没花完"):
+                     "存款三万，信用卡花光了", "存款没花完",
+                     # 『不多不少』不是见底；同一小句里另起了主语（利息），说的不是存款本身
+                     "存款不多不少刚好够一年", "存款利息花光了"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 
@@ -172,9 +278,14 @@ class TestHardTimesFinances(unittest.TestCase):
 
     def test_tight_finances_never_becomes_a_strength(self):
         # v1.8.1 及之前：『存款快见底』→ 有结余 → 捏造出『有一定的经济缓冲』
-        d = consult(UNEMPLOYED, "analyze")
-        strengths = d["knowledge_context"]["user_strengths"]
-        self.assertFalse(any("经济缓冲" in s for s in strengths), strengths)
+        for text in (UNEMPLOYED, "花光了存款，现在很迷茫", "掏空了存款付首付，现在很迷茫"):
+            with self.subTest(text=text):
+                d = consult(text, "analyze")
+                strengths = d["knowledge_context"]["user_strengths"]
+                self.assertFalse(any("经济缓冲" in s for s in strengths), strengths)
+        # 孪生句：真有结余的人，这个优势照旧
+        d = consult("有存款二十万，每月有结余，想跳槽", "analyze")
+        self.assertTrue(any("经济缓冲" in s for s in d["knowledge_context"]["user_strengths"]))
 
     def test_tight_finances_counts_as_answered(self):
         d = consult(UNEMPLOYED)
@@ -239,6 +350,21 @@ class TestHardTimesToolkit(unittest.TestCase):
         # 摘录要落到正文（写作背景的第一句），不能是一串书名——模型是看着摘录决定读不读的
         series = [h for h in hits if "hard_times/" in h["path"]]
         self.assertTrue(all("《" not in h["excerpt"][:12] for h in series), series)
+
+    def test_inspiration_retrieval_translates_the_users_wording(self):
+        # 用户说『拖欠工资』，系列文章里写的是『欠薪』——检索要把处境词换算成文章里的说法
+        for text in ("老板拖欠工资三个月了", "被公司开除了，很迷茫", "店里倒闭了"):
+            with self.subTest(text=text):
+                hits = router.get_mao_inspiration(text, None, limit=3)
+                self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)
+
+    def test_toolkit_carries_no_dated_macro_judgment(self):
+        # 卡片只放不过时的心法：不许出现年份、月日，也不许出现时局事件词
+        import json
+        serialized = json.dumps(router._HARD_TIMES, ensure_ascii=False)
+        self.assertIsNone(re.search(r"(19|20)\d{2}\s*[-年./]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*日", serialized), serialized)
+        for word in ("法案", "国会", "签署", "协会", "商务部", "特朗普", "出口管制", "MATCH"):
+            self.assertNotIn(word, serialized, word)
 
 
 if __name__ == "__main__":

@@ -886,6 +886,21 @@ class TestHardTimesRouting(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), expected)
 
+    def test_our_leader_is_not_us_and_causatives_are_not_dissuasion(self):
+        # 增量确认（A 审查员）：『通知了我们组长』是组长不是我；『让 / 叫我去做』是施使不是劝止——已经做了的照常记
+        for text in ("公司裁员三十人，通知了我们组长", "这次裁了十个人，名单里有我们经理", "裁员二十人，名单上有我们主管",
+                     "分站在裁员", "网站在裁员", "考核被公司优化了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("公司裁员三十人，通知了我们", ["裁员"]), ("公司裁员三十人，通知了我们几个", ["裁员"]),
+                               ("裁员名单上有我们", ["裁员"]), ("老板让我降薪", ["降薪"]), ("领导让我降薪了", ["降薪"]),
+                               ("房东让我把店关了", ["把店关了"]), ("领导叫我把店关了，我照做了", ["把店关了"]), ("公司让我调岗降薪", ["降薪"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("叫我不要辞职", "让我别关店", "劝我把店关了", "求我把店关了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
     def test_every_other_person_word_blocks_the_simplest_sentence(self):
         # 词表本身钉在这里：改丢任何一个词，或者多收一个自称词，这里都会报警
         self.assertEqual(tuple(sorted(router._CUE_OTHER_PERSON)), _OTHER_PERSON_WORDS)

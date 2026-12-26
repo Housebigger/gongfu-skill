@@ -56,7 +56,10 @@ Then choose one:
 - `judgement_and_decision/`
 - `long_term_growth/`
 - `cooperation_and_organization/`
+- `hard_times/`
 - `indexes/`
+
+`hard_times/` is a **thematic series**, not an article-by-article folder: it is the curated "寒冬重读" series for people in a downturn (被裁员 / 失业 / 降薪 / 关店 / 行业不景气), each piece anchored on a few originals and linking back to the article notes. Send a reader there when they need one connected reading path through adversity rather than a single article's note; keep writing single-article notes into the four folders above.
 
 ### If the note is mainly about side-income, stock investing, business, or company building
 Prefer these reserved themes:
@@ -88,6 +91,7 @@ Use them with this distinction:
 - Use lowercase kebab-case English filenames
 - Prefer sequence-first naming for article series
 - Use `000-` for overviews and corpus summaries
+- Thematic series pieces use a letter prefix plus an ordinal (`ht01-…`), never a bare number — see "Thematic series inside a theme" below
 - Avoid date prefixes unless chronology itself is the main organizing principle
 
 Examples:
@@ -117,9 +121,20 @@ Practical expectations:
 - Theme-specific notes may keep extra sections like self-check questions or related links, but those should be additions, not replacements for the core long-form structure.
 - Prefer consistent human-readable prose over frontmatter-heavy templates when the surrounding sequence is prose-first.
 
+## Thematic series inside a theme (non-article notes)
+
+A theme may also hold a **curated series** that spans several originals and is organized around one situation rather than around one article (`inspiration_on_today_life/hard_times/` — "寒冬重读" — is the first one). Rules that keep it from being confused with the article sequence:
+
+- **Naming.** The series gets its own sub-theme folder. Its overview is `000-<series>-…overview.md`. Pieces are `<abbr>NN-<topic>.md` (`ht01-…`, `ht02-…`): the letter prefix means the leading number is an ordinal within the series, never an article number. A bare `001-…` in a series folder would be misread as the note on article 001.
+- **Skeleton.** Same long-form skeleton as above, with one difference: `原文对应：` lists every anchored original **on a single line**, each with its `主线编号 NNN`. The engine's excerpt takes the first content lines after the header, so one line of titles keeps the excerpt on the real opening sentence. `主线编号 NNN` is also what the quote test reads to find the anchor texts.
+- **Three-part marking.** Every direct quotation is written as `【原文】“…”` at the start of a line (or inside a table cell), followed by the source title. `【背景】` marks the historical situation, `【转译】` marks the translator's analogy. Block quotes (`> `) are not used for Mao's text — only for a dated external statement, which must match the verified snapshot in `strategy/` word for word.
+- **Evergreen content.** The methodology layer carries method only. Dated facts (a bill's status, who said what) live in `strategy/` under its 事实 / 主张 / 推演 discipline; a series piece links to them as a worked example.
+- **Verification.** `tests/test_hard_times_content.py` enforces the above mechanically: every `【原文】` quote must be found verbatim in `reference/` (split on `……`), every relative link must resolve, the skeleton must be present, and the opening 800 characters must name the target situation (the engine scores on title + first 800 characters).
+
 ## Index maintenance
 
 Whenever a new note is added:
 1. update the local theme `index.md`
 2. update any series index that links to the note
 3. if the note changes the overall structure, update `methodology/mao_zedong_thought/inspiration/index.md`
+4. a new piece of a thematic series also goes into the series' own `000-` overview (its map and by-situation index); it is **not** added to the sequential reading overview, which lists article-based notes only

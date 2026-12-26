@@ -353,7 +353,7 @@ class TestStableIdentifiers(unittest.TestCase):
         for name in ("methodology-tools", "industry-signals", "startup-paths", "growth-profiles",
                      "collaboration-forms", "opportunities", "regional-matrix", "counseling-principles",
                      "marxism-tools", "deng-tools", "xi-tools", "industrial-chain-tools",
-                     "policy-deduction-tools", "industry-forecast-tools"):
+                     "policy-deduction-tools", "industry-forecast-tools", "hard-times-tools"):
             with self.subTest(file=name):
                 self.assertTrue(router._load_yaml(f"{name}.yaml"), "YAML 缺失或为空")
 

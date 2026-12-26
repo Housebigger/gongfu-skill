@@ -31,6 +31,8 @@ _CHAIN = _load_yaml("industrial-chain-tools.yaml")
 _DEDUCTION = _load_yaml("policy-deduction-tools.yaml")
 # 逐集群行业前景卡片（战略库第三根源·09 行业前景推演蒸馏·evergreen）
 _FORECAST = _load_yaml("industry-forecast-tools.yaml")
+# 寒冬打法（「寒冬重读」系列蒸馏·evergreen）——按处境线索注入，不按集群，故无 cluster_match
+_HARD_TIMES = _load_yaml("hard-times-tools.yaml")
 
 # C4: 崩溃上下文排除——这些词紧邻"崩溃"时说明是技术/市场语境，不计入个人耗竭
 _BENGKUI_TECH_CONTEXT = frozenset([
@@ -310,6 +312,27 @@ def _wants_child(before: str) -> bool:
             or before.endswith("生") or "生个" in before)
 
 
+def _hard_times_cues(situation_text: str) -> list:
+    """命中的处境线索（裁员 / 失业 / 降薪 / 关店 / 欠薪…），按 YAML 顺序。
+
+    只报最长的那一条：『被裁员了』同时含『被裁员』『被裁』『裁员』，报三遍是噪音。
+    """
+    matched = [c for c in _HARD_TIMES.get("cues", []) if c in situation_text]
+    return [c for c in matched if not any(c != o and c in o for o in matched)]
+
+
+# 启发库检索打分用的处境词——与 cues 同源但更短：只取能出现在转译正文里的通用词
+# （『被优化了』『空窗期』这类说法不会写在文章里，拿来打分没有意义）
+_HARD_TIMES_SCORING_WORDS = ["裁员", "失业", "降薪", "关店", "欠薪", "生意难做", "寒冬"]
+
+
+# 财务后置限定词：『存款快见底』『存款不多』『钱快花光了』——有是有一点，但正在见底，
+# 不是『有结余』。落在 存款 / 结余 / 攒 之后这个窗口内 → 记为『紧张』
+_FINANCE_TIGHT_AFTER = ("快见底", "见底", "不多", "快没了", "没了", "花光", "用光",
+                        "所剩无几", "掏空")
+_FINANCE_TIGHT_WINDOW = 6
+
+
 # Industry keyword -> cluster mapping
 _INDUSTRY_KEYWORDS = {
     # A
@@ -445,6 +468,10 @@ def triage(situation_text: str) -> dict:
         if hits:
             detected_intents.append({"intent": intent, "matched_keywords": hits})
 
+    # 处境线索：裁员 / 失业 / 降薪 / 关店…——记进 extracted_info.hard_times_cues，analyze 据此注入寒冬打法；
+    # 对路由的作用只有一个：下面『既无意图又无行业』时不再空转。已有路由的句子不受影响
+    hard_cues = _hard_times_cues(situation_text)
+
     # 路由优先级：困境/耗竭先置 problem-diagnosis（情绪/处境优先），
     # 其余意图按 intent_keywords 出现序去重追加；无显式优先级表（行序即意图）。
     # Determine routing priority
@@ -476,6 +503,11 @@ def triage(situation_text: str) -> dict:
         has_industry = any(_kw_in_text(kw, text_lower) for kw in _INDUSTRY_KEYWORDS)
         if has_industry:
             route_to.append("industry-scan")
+        elif hard_cues:
+            # 既无意图又无行业，但话里带着裁员 / 失业 / 降薪 / 关店这类处境 →
+            # 不空转去追问行业岗位，按困境诊断接住（v1.8.1 及之前这里直接 need_more_info）
+            detected_intents.append({"intent": "困境迷茫", "matched_keywords": hard_cues})
+            route_to.append("problem-diagnosis")
         else:
             return {
                 "special_handling": "need_more_info",
@@ -498,6 +530,8 @@ def triage(situation_text: str) -> dict:
         "finances": None,
         "family": None,
         "emotional_state": "正常",
+        # 处境线索（新增键，纯增量）：analyze 据此注入寒冬打法卡片
+        "hard_times_cues": hard_cues,
     }
 
     # Industry — D2: 前置短表先于通用扫描；D5: ASCII 边界守卫
@@ -546,6 +580,12 @@ def triage(situation_text: str) -> dict:
         # 『攒不下钱』『攒不到』——『攒』的否定在动词之后，同样不是有结余
         if kw == "攒" and situation_text[idx + 1: idx + 2] in ("不", "没", "无", "未"):
             continue
+        # 后置限定：有是有一点，但正在见底——『存款快见底』不是『有结余』，更不是『经济缓冲』这种优势
+        if kw in ("存款", "结余", "攒") and any(
+                t in situation_text[idx + len(kw): idx + len(kw) + _FINANCE_TIGHT_WINDOW]
+                for t in _FINANCE_TIGHT_AFTER):
+            extracted["finances"] = "紧张"
+            break
         extracted["finances"] = status
         break
 
@@ -721,7 +761,7 @@ def get_marxism_inspiration(situation: str, cluster: str = None, limit: int = 2)
                               "学习", "合作", "合伙", "未来", "趋势", "被替代", "AI",
                               "光伏", "风电", "农业", "返乡", "县城", "银行", "餐饮",
                               "汽修", "美容", "宠物", "环卫", "公交", "司机"]
-        for word in situation_keywords:
+        for word in situation_keywords + _HARD_TIMES_SCORING_WORDS:
             if word in situation_lower and word in excerpt_zone:
                 score += 2
 
@@ -827,7 +867,7 @@ def get_deng_inspiration(situation: str, cluster: str = None, limit: int = 2) ->
                               "焦虑", "迷茫", "转行", "创业", "开店", "副业", "考证",
                               "学习", "合作", "合伙", "未来", "趋势", "被替代", "AI",
                               "纠结", "犹豫", "不知道", "怎么选", "准备"]
-        for word in situation_keywords:
+        for word in situation_keywords + _HARD_TIMES_SCORING_WORDS:
             if word in situation_lower and word in excerpt_zone:
                 score += 2
 
@@ -940,7 +980,7 @@ def _score_cached_inspiration(base_dir, situation, cluster, limit):
     scored = []
     for title, zone, excerpt, relpath in _load_inspiration_dir(base_dir):
         score = 0
-        for word in situation_keywords:
+        for word in situation_keywords + _HARD_TIMES_SCORING_WORDS:
             if word in situation_lower and word in zone:
                 score += 2
         if cluster and cluster in cluster_keywords:
@@ -1028,6 +1068,23 @@ def get_policy_deduction_method() -> dict:
     if not steps and not boundaries:
         return {}
     return {"method_steps": steps, "honest_boundaries": boundaries}
+
+
+def get_hard_times_toolkit() -> dict:
+    """Get the evergreen hard-times toolkit (mindset steps + reading map + honest boundaries).
+
+    Distilled from the 寒冬重读 series (methodology/…/today_life/hard_times/) — NOT
+    cluster-specific. Injected when the user's situation carries a hard-times cue
+    (``extracted_info.hard_times_cues``). Returns {} if the data file is missing or empty.
+    """
+    steps = _HARD_TIMES.get("mindset_tools", [])
+    if not steps:
+        return {}
+    return {
+        "mindset_tools": steps,
+        "reading_map": _HARD_TIMES.get("reading_map", {}),
+        "honest_boundaries": _HARD_TIMES.get("honest_boundaries", []),
+    }
 
 
 def get_industry_forecast_for_cluster(cluster: str) -> dict:

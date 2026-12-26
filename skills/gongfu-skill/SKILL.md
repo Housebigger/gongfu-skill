@@ -117,11 +117,16 @@ metadata:
 | industry / cluster | 行业关键词 → A-P 集群 | "光伏" → C-绿色能源全链 |
 | region | 地名关键词 → 五大区域 | "成都" → ②新兴增长极 |
 | age | 正则匹配"XX岁"，范围 14-80 | "38岁" → 38 |
-| finances | 月光 / 负债 / 结余 / 房贷 等 | "负债累累" → 负债 |
+| finances | 月光 / 负债 / 有结余 / 有房贷 / 紧张 | "负债累累" → 负债；"存款快见底" → 紧张 |
 | family | 妻子 / 孩子 / 单身 等 | "有孩子" → 有孩子 |
 | emotional_state | 耗竭关键词 / 焦虑关键词 | "太累了" → 耗竭 |
+| hard_times_cues | 处境线索词（裁员 / 失业 / 降薪 / 关店 / 欠薪…）命中即记录，只报最长的一条 | "上个月被裁员了" → ["被裁员"] |
 
 > **否定与意愿守卫**（守『诚实』契约）：『没存款 / 没多少存款 / 攒不下钱』不判有结余；『想找对象 / 想找个对象 / 想结婚 / 想明年结婚 / 要孩子 / 想要个孩子 / 生孩子』不判已有，『刚找了个对象』『我要带孩子』『亲生孩子』不受影响，『相亲对象』不判有伴侣；家人的岁数不算本人年龄——亲属称谓紧邻的（『我爸65岁』）、或前一小句整体是个称谓的（『我爸，55岁还在打工』），而『30岁的我』是自称（『老公，30岁的我』取 30）。抽取仍是关键词级的，做不到 100% 准确——原则是宁可不判，不捏造。
+>
+> **后置限定守卫**（v1.9.0）：『存款快见底 / 存款不多 / 攒的钱快花光了』判 `紧张`，不判有结余——有是有一点，但正在见底，不算优势。`紧张` 算已答（不再追问财务），但永远不进 `user_strengths`。
+>
+> **处境线索**（v1.9.0）：`hard_times_cues` 只描述处境，不描述情绪；危机与耗竭另有两张词表，且危机检测先于一切。它对路由只有一个作用，见第 4 步。
 
 ### 第 4 步 · 路由决策
 
@@ -129,7 +134,10 @@ metadata:
 1. **耗竭或困境迷茫** → 先追加 `problem-diagnosis`（无论有无其他意图）
 2. **其他意图** → 按意图去重追加对应能力
 3. **无意图但有行业关键词** → 追加 `industry-scan`（至少知道行业，可以扫）
-4. **无意图无行业** → 返回特殊态（triage 内部 `need_more_info`；gongfu_consult 包装后为 `type=intake, phase=need_basic_info`）；不路由任何能力，温柔追问
+4. **无意图无行业，但带处境线索**（裁员 / 失业 / 降薪 / 关店 / 欠薪 / 生意难做…）→ 追加 `problem-diagnosis`，并登记为「困境迷茫」（v1.9.0 起；v1.8.1 及之前这种句子直接落到下一条空转）
+5. **其余无意图无行业** → 返回特殊态（triage 内部 `need_more_info`；gongfu_consult 包装后为 `type=intake, phase=need_basic_info`）；不路由任何能力，温柔追问
+
+处境线索的救援只在第 4 条生效：句子已有意图、或识别得出行业时，路由与 v1.8.1 完全一致，只是 `extracted_info` 多记一笔 `hard_times_cues`。
 
 `route_to` 列表可含多个能力，顺序即建议处理顺序（problem-diagnosis 永远最先）。
 
@@ -354,6 +362,30 @@ ta 只需要知道：有人听到了，有人在乎。
 
 **验证要点**：召回与精度两个方向都要钉住；完整清单与真信号孪生句见 `tests/test_crisis_safety.py`。
 
+### 用例 7（v1.9.0 · 处境接通）：寒冬里的处境不再空转
+
+**输入 A**：「经济下行，店里生意惨淡，快撑不住了，要不要关店」
+
+**期望**（以下均为引擎实跑真实输出）：
+- intake：`route_to` = `["problem-diagnosis"]`，`detected_intents` = `["困境迷茫"]`，`user_profile` = `"处境：关店、生意惨淡、撑不住"`，`phase` = `"ready_to_analyze"`
+  （v1.8.1 及之前：`need_basic_info`，只回「请补充信息」）
+- analyze：`knowledge_context.hard_times` 存在（七步心法 + `reading_map` + `honest_boundaries`）；`execution_guide` 第 1 步是「先接住处境」，排在「先说优势」之前；`mao_inspiration` 带出「寒冬重读」系列的篇目
+
+**输入 B**：「失业半年了，存款快见底，很迷茫」
+
+**期望**：
+- `user_profile` 含 `"财务：紧张"`；`completeness.missing_fields` 不含 `finances`
+- analyze 的 `user_strengths` 不含「经济缓冲」
+  （v1.8.1 及之前：判为有结余，并捏造出「有一定的经济缓冲——这给你试错的空间」）
+
+**输入 C**：「上个月被裁员了，想转行做养老」「我被裁员了，想自杀」
+
+**期望**：
+- C-1：路由不变——`route_to` = `["growth-planner"]`，只是画像多了 `"处境：被裁员"`，analyze 同样带 `hard_times`
+- C-2：仍走危机路径——`type` = `"special"`，`handling` = `"crisis"`（危机检测先于一切）
+
+**验证要点**：处境线索只做两件事——记一笔、在「既无意图又无行业」时救回路由；已有路由的句子不变。处境词与危机词表互不包含，`hard_times` 卡片只含不过时的心法，不含任何带日期的宏观判断（`tests/test_hard_times.py`）。
+
 ## 源文档映射
 
 | 本 skill 的判断来源 | 源文档 |
@@ -362,6 +394,7 @@ ta 只需要知道：有人听到了，有人在乎。
 | 完整度评估逻辑 | `engine/router.py::assess_completeness` |
 | 意图分类关键词 | `skills/data/methodology-tools.yaml::intent_keywords` |
 | 危机与耗竭信号词典 | `skills/data/methodology-tools.yaml::crisis_signals` |
+| 处境线索词与寒冬打法（v1.9.0） | `skills/data/hard-times-tools.yaml`（蒸馏自 `methodology/mao_zedong_thought/inspiration/inspiration_on_today_life/hard_times/`「寒冬重读」系列） |
 | 危机词上下文守卫（多义词只在明确位置判危机） | `engine/router.py::_CRISIS_GUARDS` |
 | 行业关键词 → 集群映射 | `engine/router.py::_INDUSTRY_KEYWORDS`（A-P 全覆盖） |
 | 地域关键词 → 五大区域映射 | `engine/router.py::_REGION_KEYWORDS` |

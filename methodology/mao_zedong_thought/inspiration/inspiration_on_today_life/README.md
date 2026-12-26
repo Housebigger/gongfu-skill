@@ -10,14 +10,15 @@
 ## 当前实际结构
 
 - `survival_strategy/`：15 篇
-- `judgement_and_decision/`：48 篇
+- `judgement_and_decision/`：151 篇
 - `long_term_growth/`：11 篇
-- `cooperation_and_organization/`：51 篇
+- `cooperation_and_organization/`：52 篇
+- `hard_times/`：7 篇（「寒冬重读」主题系列——1 篇总览 + 6 篇，跨原文组织，不是逐篇转译）
 - `indexes/`
   - `000-future-mao-originals-implementation-index.md`
   - `000-mao-anthology-sequential-reading-overview.md`
 
-当前合计：225 篇 article-based 笔记；today_life 主题当前实写覆盖为 001—229 已连续对齐（全部完成）。
+当前合计：229 篇 article-based 笔记 + 7 篇主题系列；today_life 主题当前实写覆盖为 001—229 已连续对齐（全部完成）。
 
 ## 推荐入口
 
@@ -57,6 +58,15 @@
 - 如何组织支持面
 - 如何在统一、斗争、边界、后果结构之间拿捏分寸
 - 如何让表达、帮助和影响真正进入真实多数、真实处境与真实语言
+
+### `hard_times/`
+「寒冬重读」主题系列：围绕「身处寒冬」这一个处境，把散在各子目录的转译重新组织成一条路。每篇只回答一个问题，锚定少数几篇原文，大量链回已有的逐篇转译。适合看：
+- 被裁员、失业、处在空窗期的人怎么估量局面、判断自己在哪个阶段
+- 降薪、生意难做时该砍什么、留什么，怎么收缩而不伤根本
+- 低谷里的心气怎么稳；大决定之前怎么摸清实情
+- 怎么读一条吓人的消息，不被带走也不装聋
+
+入口：`hard_times/000-hard-times-reading-overview.md`（七问地图 + 按处境索引）
 
 ## 当前进度说明
 
@@ -118,3 +128,14 @@
 - `cooperation_and_organization/112-big-life-cooperation-needs-simple-discipline-that-protects-trust.md`
 
 说明：官方 110—112 已按本主题完成补写；顺序主线推进为 001—229 全部完成（连续覆盖，无待落实）。
+
+## 寒冬重读系列（`hard_times/`）
+- `hard_times/000-hard-times-reading-overview.md`（总览：七问地图、按处境索引、读法与规矩）
+- `hard_times/ht01-read-the-situation-neither-doom-nor-rebound.md`（看局：不把坏局看成绝路，也不把反弹看成已来）
+- `hard_times/ht02-protracted-war-set-your-own-pace.md`（定节奏：这是一场持久战，不是速决战）
+- `hard_times/ht03-preserve-strength-shrink-without-breaking-the-core.md`（保力量：变小些，但更扎实些）
+- `hard_times/ht04-steady-your-mind-see-what-you-have.md`（稳心气：困难的时候，要看到成绩，要看到光明）
+- `hard_times/ht05-investigate-before-you-decide.md`（摸实情：没有调查，没有发言权）
+- `hard_times/ht06-after-layoff-how-to-live-the-transition.md`（场景篇：被裁员、失业之后，过渡期怎么过）
+
+说明：这是主题系列，不是逐篇转译，文件名的字母前缀 `ht` 表示「系列内序号」，不对应原文编号；篇目不登记进顺序总览。写作与核对规矩见 `../structure-and-writing-conventions.md` 的「Thematic series inside a theme」一节。

@@ -36,24 +36,32 @@ def cues_of(text: str) -> list:
 # router._CUE_OTHER_PERSON 的一份快照（按码位排序）。词表本身改了而这里没跟着改，测试就会报警——
 # 这样『他称词改丢一个』不会被『照着现表循环』的测试悄悄放过。
 _OTHER_PERSON_WORDS = (
-    "丈夫", "丈母娘", "上司", "下属", "亲人", "亲家", "亲戚", "人家",
-    "他", "他们", "伯伯", "伴侣", "你", "你们", "侄女", "侄子",
-    "儿媳", "儿子", "兄弟", "先生", "公公", "别人", "前任", "前夫",
-    "前妻", "发小", "叔叔", "合伙人", "同事", "同学", "咱妈", "咱爸",
-    "哥哥", "堂哥", "堂妹", "堂姐", "堂嫂", "堂弟", "外公", "外婆",
-    "外孙", "外孙女", "外甥", "大姑姐", "太太", "女儿", "女友", "女婿",
-    "女朋友", "奶奶", "她", "她们", "妈妈", "妹夫", "妹妹", "妻子",
-    "姐夫", "姐妹", "姐姐", "姑姑", "姑父", "姥姥", "姥爷", "姨妈",
-    "姨父", "婆婆", "婶婶", "媳妇", "嫂子", "孙女", "孙子", "学生",
-    "孩子", "客户", "室友", "家人", "家里人", "对方", "对象", "小孩",
-    "小舅子", "岳母", "岳父", "师傅", "弟妹", "弟弟", "徒弟", "恋人",
-    "您", "我叔", "我哥", "我奶", "我妈", "我妹", "我姐", "我姑",
-    "我姥", "我姨", "我弟", "我爷", "我爸", "我舅", "战友", "朋友",
-    "未婚夫", "未婚妻", "母亲", "爱人", "父亲", "父母", "爷爷", "爸妈",
-    "爸爸", "班主任", "甲方", "男友", "男朋友", "继母", "继父", "老丈人",
-    "老伴", "老公", "老妈", "老婆", "老师", "老板", "老爸", "舅妈",
-    "舅舅", "表哥", "表妹", "表姐", "表嫂", "表弟", "邻居", "闺蜜",
-    "阿姨", "隔壁", "领导",
+    '丈夫', '丈母娘', '上司', '下属', '亲人', '亲家', '亲家公', '亲家母',
+    '亲戚', '人家', '他', '他们', '伙伴', '伯伯', '伴侣', '你',
+    '你们', '侄女', '侄媳', '侄子', '儿媳', '儿子', '兄弟', '先生',
+    '公公', '养女', '养子', '养母', '养父', '别人', '前任', '前夫',
+    '前妻', '发小', '叔叔', '合伙人', '同乡', '同事', '同学', '同屋',
+    '同桌', '同行', '同门', '咱妈', '咱爸', '哥哥', '堂叔', '堂哥',
+    '堂妹', '堂姐', '堂姑', '堂姨', '堂嫂', '堂弟', '堂舅', '外公',
+    '外婆', '外孙', '外孙女', '外甥', '大伯', '大伯哥', '大妈', '大姑',
+    '大姑姐', '太太', '女儿', '女友', '女婿', '女朋友', '奶奶', '她',
+    '她们', '妈妈', '妯娌', '妹夫', '妹妹', '妻子', '姐夫', '姐妹',
+    '姐姐', '姑姑', '姑父', '姥姥', '姥爷', '姨妈', '姨父', '婆婆',
+    '婶婶', '媳妇', '嫂子', '孙女', '孙媳', '孙子', '学妹', '学姐',
+    '学弟', '学生', '学长', '孩子', '客户', '室友', '家人', '家里人',
+    '对方', '对象', '小叔', '小叔子', '小姑', '小姑子', '小姨', '小孩',
+    '小舅', '小舅子', '岳母', '岳父', '师伯', '师傅', '师兄', '师叔',
+    '师妹', '师姐', '师弟', '干儿子', '干哥', '干女儿', '干妈', '干姐',
+    '干娘', '干爸', '干爹', '弟妹', '弟弟', '徒孙', '徒弟', '恋人',
+    '您', '我叔', '我哥', '我奶', '我妈', '我妹', '我姐', '我姑',
+    '我姥', '我姨', '我弟', '我爷', '我爸', '我舅', '战友', '搭档',
+    '曾孙', '曾祖母', '朋友', '未婚夫', '未婚妻', '母亲', '爱人', '父亲',
+    '父母', '爷爷', '爸妈', '爸爸', '班主任', '甲方', '男友', '男朋友',
+    '继女', '继子', '继母', '继父', '网友', '老丈人', '老伴', '老公',
+    '老妈', '老婆', '老师', '老板', '老爸', '舅妈', '舅舅', '表侄',
+    '表叔', '表哥', '表妹', '表姐', '表姑', '表姨', '表嫂', '表弟',
+    '表舅', '连襟', '邻居', '重孙', '闺蜜', '队友', '阿姨', '隔壁',
+    '领导',
 )
 
 
@@ -471,6 +479,128 @@ class TestHardTimesRouting(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
 
+    # ── 第七轮终审（NOT_READY，两名审查员）用来攻破守卫的句子 ────────────────
+
+    def test_kin_by_marriage_adoption_and_school_are_other_people_too(self):
+        # 师承 / 学缘 / 干亲 / 继养 / 远房：此前词表只收了每一类的一半（有师傅没有师兄，有继父没有继子）
+        for text in ("我师兄被裁员了", "我师姐被优化了", "我师妹被辞退了", "我学弟失业了", "我学长被降薪了", "我学妹被裁了",
+                     "我继子失业了", "我养父下岗了", "我表舅被欠薪", "我堂叔被开除了", "我干妈失业了", "师兄失业了",
+                     "师姐降薪了", "学弟下岗了", "学长被裁了", "连襟的店倒闭了", "妯娌被裁员了", "小姑子失业了",
+                     "大伯哥被优化了", "表姨降薪了", "堂姑被辞退了", "干女儿失业了", "养母被裁了", "网友失业了",
+                     "同行倒闭了", "队友被裁员了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：这些词是在描述我自己，或者我是受事
+        for text, expected in (("我是师兄，失业了", ["失业"]), ("我刚当了干妈就被裁员了", ["被裁员"]), ("师兄劝我别慌，我被裁员了", ["被裁员"]),
+                               ("我学弟都看出来了，我被降薪了", ["降薪"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_someone_elses_shop_by_kind_and_location(self):
+        # 店种名词（面馆 / 水果店 / 健身房 / 打印店 / 超市）与方位插入（门口 / 旁边 / 楼）
+        for text in ("楼下面馆倒闭了", "小区门口的水果店倒闭了", "我们小区那家健身房倒闭了", "公司旁边的打印店倒闭了",
+                     "我们楼的超市倒闭了", "隔壁的理发店关店了", "我们村的小卖部倒闭了", "对面的药房倒闭了",
+                     "写字楼下面的咖啡店倒闭了", "我们小区的便利店关店了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：我开的、我盘下的、我的——是我的店
+        for text, expected in (("我开的便利店倒闭了", ["倒闭"]), ("我盘下的那家面馆倒闭了", ["倒闭"]), ("我的健身房倒闭了", ["倒闭"]),
+                               ("我们在小区门口开的店倒闭了", ["倒闭"]), ("我的水果店倒闭了", ["倒闭"]), ("我们公司的店倒闭了", ["倒闭"]),
+                               ("我在楼下开的水果店倒闭了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_facing_or_soon_is_not_yet(self):
+        for text in ("公司面临裁员", "工厂面临倒闭", "小店面临倒闭", "面临失业的风险", "有被裁员的风险", "被裁员的风险很大",
+                     "公司或将裁员", "店迟早倒闭", "照这个样子店迟早倒闭", "被裁员的几率很大", "失业的概率很高"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("公司裁员了", ["裁员"]), ("店已经倒闭了", ["倒闭"]), ("被裁员了", ["被裁员"]), ("面临关店，我该怎么办", [])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_preference_and_resignation_are_not_the_present(self):
+        # 与其 / 宁愿 / 宁可 / 到时候；『被裁就被裁吧』『失业就失业吧』
+        for text in ("与其被裁，不如主动走", "宁愿降薪也不辞职", "宁可被开除也要说真话", "被裁就被裁吧",
+                     "到时候被裁员了怎么办", "与其等着被优化，不如趁早跳槽", "宁愿失业也不低头", "失业就失业吧，正好休息",
+                     "降薪就降薪吧", "真要被裁了我就回老家", "除非被裁员，否则我不会走"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("当初宁愿降薪也留下来了，现在还是被裁了", ["被裁"]), ("我没得选，被裁了", ["被裁"]),
+                               ("想来想去还是降薪了", ["降薪"]), ("被裁员了就想休息", ["被裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_past_plus_more_ways_of_having_moved_on(self):
+        for text in ("前年公司倒闭，我拿了赔偿重新开了一家", "去年降薪，后来跳槽涨回来了", "早年下岗，后来自己做了点小生意",
+                     "上次被裁员，后来去了竞争对手那边", "前年店倒闭了，赔了个精光，也算解脱了", "去年被优化，新工作比原来还好",
+                     "那年失业，后来考上了编制", "当初被裁员，现在自己当老板了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：过去时间词在，但人还在难处里
+        for text, expected in (("去年降薪，至今没涨回来", ["降薪"]), ("前年倒闭，现在还没缓过来", ["倒闭"]),
+                               ("那年失业，后来一直没找到", ["失业"]), ("上次被裁员，现在还没缓过来", ["被裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_procedure_questions_are_informational(self):
+        # 补助金 / 在哪里办 / 申领 / 关系转移 / 通知（书）
+        for text in ("失业补助金怎么申请", "失业登记在哪里办", "被裁了怎么申请失业金", "降薪通知怎么写", "辞退通知怎么写",
+                     "裁员通知怎么写", "辞退通知书长什么样", "失业金申领流程", "失业保险关系怎么转移", "被优化了怎么领失业金",
+                     "失业金在哪里领", "失业金能不能提前领", "被裁员通知书丢了怎么办"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：问的是处境本身怎么办；隔了逗号的前半句仍是陈述
+        # 『怎么维权 / 怎么申诉 / 怎么讨薪』问的是处境本身怎么办，照常记；『降薪通知昨天到了』是事情发生了，不是打听
+        for text, expected in (("被裁了怎么办", ["被裁"]), ("被裁员了，赔偿怎么算", ["被裁员"]), ("失业了，很迷茫", ["失业"]),
+                               ("被裁了，失业金怎么领", ["被裁"]), ("降薪通知昨天到了", ["降薪"]), ("辞退通知都下来了", ["辞退"]),
+                               ("在哪里可以领失业金，我现在被裁了", ["被裁"]), ("被裁员了怎么维权", ["被裁员"]),
+                               ("被裁员了怎么申诉", ["被裁员"]), ("被裁了怎么讨薪", ["被裁"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_open_choice_without_a_modal_needs_an_undecided_marker(self):
+        for text in ("是给我升职还是降薪，还没定", "还没定给我涨薪还是降薪", "公司想给我调岗还是降薪，还没定", "是降薪还是走人，我还没想好",
+                     "留任还是被裁员，公司没定"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("最后还是被裁员了", ["被裁员"]), ("想来想去还是降薪了", ["降薪"]), ("老板会给我涨薪还是降薪", []),
+                               ("思来想去还是被裁了", ["被裁"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_near_miss_by_dodging_and_negation_on_me(self):
+        for text in ("躲过了这一轮裁员", "这次裁员躲过去了", "公司裁员了，我躲过了", "这次裁员没裁到我", "裁员没裁到我头上",
+                     "公司降薪了，但是我没降", "我差一点被裁员", "差点儿被辞退", "裁员没轮上我", "这波裁员没波及我"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("这次裁员我没躲过", ["裁员"]), ("该来的还是来了，被裁员了", ["被裁员"]),
+                               ("这次裁员裁到我了", ["裁员"]), ("公司降薪了，我也降了", ["降薪"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_hearsay_is_searched_across_the_clause_and_the_one_before(self):
+        for text in ("我在网上看到好多帖子都在讲大厂裁员", "大家都说今年行情差，裁员的多", "新闻里说失业率又高了，裁员潮来了",
+                     "我们公司被报道裁员了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("我开网店倒闭了", ["倒闭"]), ("我在网上卖的货，店里没订单", ["没订单"]), ("我做新闻的被裁员了", ["被裁员"]),
+                               ("听说公司要裁员，果然我被裁了", ["被裁"]), ("网上都说难，我失业了", ["失业"]),
+                               ("我在公司群里被通知裁员了", ["裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_closed_shop_and_unpaid_wage_inverted_forms_are_cues(self):
+        # 真信号漏掉：『店关了』『关了店』『工资一直没发』『撑不下去』
+        for text, expected in (("我把店关了", ["把店关了"]), ("店关了", ["店关了"]), ("关了店", ["关了店"]), ("把店关掉", ["把店关掉"]),
+                               ("工资一直没发", ["工资一直没发"]), ("工资也没发", ["工资也没发"]), ("工资还没发", ["工资还没发"]),
+                               ("实在撑不下去了", ["撑不下去"]), ("快撑不下去了", ["撑不下去"]), ("公司工资一直没发", ["工资一直没发"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("朋友把店关了", "隔壁的店关了", "楼下的店关了", "我们楼的店关了", "他关了店", "朋友的店快撑不下去了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
     def test_every_other_person_word_blocks_the_simplest_sentence(self):
         # 词表本身钉在这里：改丢任何一个词，或者多收一个自称词，这里都会报警
         self.assertEqual(tuple(sorted(router._CUE_OTHER_PERSON)), _OTHER_PERSON_WORDS)
@@ -535,9 +665,36 @@ class TestHardTimesFinances(unittest.TestCase):
         self.assertIsNone(self._finances("没存款"))
         self.assertIsNone(self._finances("没什么存款"))
 
+    def test_losses_and_shrinking_savings_read_as_tight(self):
+        # 第七轮终审：钱正在赔掉、缩水、套住、越花越少的常见说法，此前仍判『有结余』
+        for text in ("存款都赔进去了", "攒的钱全赔进去了", "存款亏掉了", "存款赔掉了一半", "存款折了一半", "存款亏了一半",
+                     "存款缩水了", "存款越赔越多", "股票把存款套牢了", "存款被套住了", "存款都套在股市里了",
+                     "存款去掉了一半", "存款打了水漂", "攒的钱打了水漂", "存款就剩一点了", "存款越来越少",
+                     "存款一年比一年少", "存款剩不多了", "存款没剩多少", "存款见了底", "存款花得差不多了", "存款所剩不多",
+                     # 同一族再往下问：清零、取不出、被冻结、垫 / 搭 / 贴进去了、被骗、借出去、付了首付
+                     "存款清零了", "存款被冻结了", "存款冻结了", "存款取不出来了", "存款全搭进去了", "存款亏得血本无归",
+                     "存款剩个零头", "存款被骗了", "存款被转走了", "存款都借给朋友了", "存款付了首付", "存款透支了",
+                     # 限定词在前
+                     "赔掉了一半存款", "亏掉了存款", "套牢的存款拿出来还亏两成", "垫进去一半存款"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+
+    def test_gain_and_rate_talk_still_read_as_solvent(self):
+        # 孪生句：说的是利息 / 收益 / 利率，或者钱在变多、够用、还剩不少，或者被否定（隔『有 / 被』的也算）、近失、问句，或者钱又回来了
+        for text in ("存款利息缩水了", "存款收益亏了一点", "存款利率越来越低", "存款利率归零了", "存款越存越多", "存款没亏",
+                     "存款没有缩水", "存款没被转走", "存款没有被冻结", "存款没赔", "存款亏了吗", "存款差点亏光了",
+                     "存款被套住了吗", "存款赔了不少吗", "存款够付首付", "存款够还债", "存款套成定期了",
+                     "存款亏了又赚回来了", "存款被骗过，现在又攒回来了", "存款借出去了，还回来了",
+                     # 同一个词只是话题、不是『钱没了』：『首付』『零头』『透支』单说，钱转走一部分，还债之后还剩不少
+                     "存款里有首付的钱", "存款零头不算", "存款透支额度", "存款转走了一部分给爸妈", "存款还债之后还剩不少",
+                     "存款去掉定期的还有五万", "存款扣掉首付还有", "存款就剩定期的了，够用", "存款用了不少，还有大半"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
     def test_tight_finances_never_becomes_a_strength(self):
         # v1.8.1 及之前：『存款快见底』→ 有结余 → 捏造出『有一定的经济缓冲』
-        for text in (UNEMPLOYED, "花光了存款，现在很迷茫", "掏空了存款付首付，现在很迷茫"):
+        for text in (UNEMPLOYED, "花光了存款，现在很迷茫", "掏空了存款付首付，现在很迷茫",
+                     "存款都赔进去了，现在很迷茫", "存款越来越少，现在很迷茫"):
             with self.subTest(text=text):
                 d = consult(text, "analyze")
                 strengths = d["knowledge_context"]["user_strengths"]
@@ -609,6 +766,29 @@ class TestHardTimesToolkit(unittest.TestCase):
         # 摘录要落到正文（写作背景的第一句），不能是一串书名——模型是看着摘录决定读不读的
         series = [h for h in hits if "hard_times/" in h["path"]]
         self.assertTrue(all("《" not in h["excerpt"][:12] for h in series), series)
+        # 带行业的处境句也一样：『撑不住』在处境词表里、不在检索换算表里，照样算处境的说法
+        for text, cluster in ((CLOSE_SHOP, "L-商贸零售与餐饮住宿"), ("公司倒闭了，员工工资还没结", "L-商贸零售与餐饮住宿")):
+            with self.subTest(text=text):
+                hits = router.get_mao_inspiration(text, cluster, limit=3)
+                self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)
+
+    def test_ordinary_queries_do_not_surface_the_series(self):
+        # 第七轮终审：系列开篇写着『开店 / 关店』，会靠 L 集群的泛化词『店』拿到集群分，
+        # 把普通句的第 2 篇挤掉（『我在小区门口开了家便利店，生意稳定，想再开一家分店』）。
+        # 系列只对带了处境说法的句子参加排序——普通句的检索结果要与加入系列之前一致
+        ordinary = ("我在小区门口开了家便利店，生意稳定，想再开一家分店", "超市做理货三年了，想换个岗位",
+                    "做电商三年，想换个类目", "开了一家奶茶店，想上外卖平台", "我做餐饮供应链的，想拓展客户",
+                    "35岁程序员，想转行做产品", "我在养老院做护理，想考个证", "跑快递的，想自己承包一个片区",
+                    "老公是开公司的，我帮他管账，想考个会计证", "想和朋友合伙开个汽修店")
+        for text in ordinary:
+            with self.subTest(text=text):
+                self.assertEqual(cues_of(text), [])
+                cluster = routed(text)["extracted_info"].get("cluster")
+                hits = router.get_mao_inspiration(text, cluster, limit=6)
+                self.assertFalse(any("hard_times/" in h["path"] for h in hits), hits)
+        d = consult(ordinary[0], "analyze")
+        paths = [h["path"] for h in d["knowledge_context"]["mao_inspiration"]]
+        self.assertFalse(any("hard_times/" in p for p in paths), paths)
 
     def test_inspiration_retrieval_translates_the_users_wording(self):
         # 用户说『拖欠工资』，系列文章里写的是『欠薪』——检索要把处境词换算成文章里的说法

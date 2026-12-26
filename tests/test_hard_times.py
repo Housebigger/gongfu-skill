@@ -63,6 +63,35 @@ class TestHardTimesRouting(unittest.TestCase):
     def test_plain_sentence_carries_no_cue(self):
         self.assertEqual(cues_of(PLAIN), [])
 
+    def test_denial_worry_and_hypothesis_are_not_a_current_situation(self):
+        # 处境词出现在否认 / 担心 / 假设里时，不是当事人的现状——不能替用户说一句他没说的话。
+        # 直接测线索函数：没有线索的短句照旧走 need_more_info，那是原有行为
+        for text, expected in (
+            ("我没有被裁员，只是降薪了", ["降薪"]),
+            ("不是被裁员，是合同到期了", []),
+            ("我们公司说了不会裁员", []),
+            ("我很怕被裁员，最近睡不好", []),
+            ("如果失业了怎么办", []),
+            ("万一以后关店了，孩子学费怎么办", []),
+            ("会不会被裁员，谁也说不准", []),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(router._hard_times_cues(text), expected)
+
+    def test_dilemma_and_forced_choice_are_current(self):
+        # 『要不要关店』是两难，『不得不关店』是被动的处境，『无法经营只能关店』里的『无』离得远——都算现状
+        self.assertEqual(router._hard_times_cues("纠结要不要关店回老家"), ["关店"])
+        self.assertEqual(router._hard_times_cues("房租太高了，不得不关店"), ["关店"])
+        self.assertEqual(router._hard_times_cues("实在无法经营了，只能关店"), ["关店"])
+
+    def test_optimizing_a_process_is_not_a_layoff(self):
+        self.assertEqual(router._hard_times_cues("今年公司的流程被优化了两次"), [])
+        self.assertEqual(router._hard_times_cues("我被优化了，N+1"), ["被优化了"])
+
+    def test_denial_still_leaves_a_real_cue_in_a_routed_sentence(self):
+        # 走完整路由：否认了被裁、只承认降薪的人，画像里只能出现降薪
+        self.assertIn("处境：降薪", consult("我没有被裁员，只是降薪了，很迷茫")["user_profile"])
+
     def test_crisis_still_comes_first(self):
         result = triage("我被裁员了，想自杀")
         self.assertEqual(result.get("special_handling"), "crisis")

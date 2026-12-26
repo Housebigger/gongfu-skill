@@ -312,12 +312,40 @@ def _wants_child(before: str) -> bool:
             or before.endswith("生") or "生个" in before)
 
 
+# 处境词紧挨着的这些说法，说明它不是当事人的现状：否认（没 / 不是 / 不会）、担心（怕 / 担心 / 不想）——
+# 『我没有被裁员，只是降薪了』只记降薪。单字否定只认紧邻：『无法经营只能关店』里的『无』与『关店』无关。
+_CUE_NOT_CURRENT_ADJACENT = re.compile(
+    r"(没|没有|未|别|无|不会|不是|并非|不算|不可能|不想|不愿|怕|害怕|担心)$")
+# 同一小句里出现这些假设词，后面的处境词是在设想而不是陈述：『如果以后被裁员了怎么办』
+_CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假如")
+# 『被优化了』既可以是裁员的委婉语，也可以是流程 / 代码真的被改好了——宾语不是人就不算处境
+_CUE_NOT_A_PERSON = ("流程", "代码", "系统", "方案", "结构", "算法", "模型", "页面", "性能",
+                     "链路", "步骤", "路径", "逻辑", "配置", "架构", "接口")
+
+
+def _cue_is_current(text: str, cue: str, idx: int) -> bool:
+    """处境词在这里说的是当事人的现状吗（而不是否认 / 担心 / 假设，或一个被改好的流程）。
+
+    只看同一个小句里向前 6 字（_clause_prefix 遇标点即截断），被动标记『被』『了』透明。
+    两难（『要不要关店』）与被动处境（『不得不关店』）不在这两张表里，照常算现状。
+    """
+    before = _clause_prefix(text, idx, 6).rstrip("被了")
+    if cue.startswith("被优化") and before.endswith(_CUE_NOT_A_PERSON):
+        return False
+    if _CUE_NOT_CURRENT_ADJACENT.search(before) or _CUE_HYPOTHETICAL.search(before):
+        return False
+    return True
+
+
 def _hard_times_cues(situation_text: str) -> list:
     """命中的处境线索（裁员 / 失业 / 降薪 / 关店 / 欠薪…），按 YAML 顺序。
 
     只报最长的那一条：『被裁员了』同时含『被裁员』『被裁』『裁员』，报三遍是噪音。
+    否认 / 担心 / 假设里的处境词不算（_cue_is_current）。
     """
-    matched = [c for c in _HARD_TIMES.get("cues", []) if c in situation_text]
+    matched = [c for c in _HARD_TIMES.get("cues", [])
+               if any(_cue_is_current(situation_text, c, m.start())
+                      for m in re.finditer(re.escape(c), situation_text))]
     return [c for c in matched if not any(c != o and c in o for o in matched)]
 
 

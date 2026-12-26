@@ -717,6 +717,108 @@ class TestHardTimesRouting(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), expected)
 
+    # ── 第九轮终审（A 审查员，NOT_READY）用来攻破守卫的句子 ───────────────────
+
+    def test_company_actor_covers_headquarters_and_departments(self):
+        for text in ("总部在裁员", "人事部在裁员", "财务部在裁员", "项目部在裁员", "分行在裁员", "事业部又在裁员"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("总部在裁员，我在名单上", ["裁员"]), ("人事部被裁了", ["被裁"]), ("总部裁员了", ["裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_cut_of_money_things_and_services_is_not_a_layoff(self):
+        # 『裁』的宾语是钱 / 物 / 服务——黑名单枚举不完，改看被字句里『被』之前的主语是不是人或单位
+        for text in ("年终奖被裁了", "福利被裁了", "补贴被裁了", "加班费被裁掉了", "班车被裁了", "课程被裁了",
+                     "功能被裁掉了", "公交路线被裁掉了", "节目被裁了", "把裤脚裁掉了两公分", "一半人被裁了", "工位被裁了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("被裁了", ["被裁"]), ("我被裁了", ["被裁"]), ("被公司裁了", ["裁了"]),
+                               ("我们部门被裁了一半", ["被裁"]), ("全组被裁了", ["被裁"]), ("团队被裁了", ["被裁"]),
+                               ("岗位被裁了", ["被裁"]), ("上个月被裁了", ["被裁"]), ("被裁了，很迷茫", ["被裁"]),
+                               ("被裁了两个月，还没找到", ["被裁"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_generic_comment_on_the_matter_is_not_mine(self):
+        for text in ("失业的事谁没经历过", "倒闭的事天天有", "失业的事见得多了", "降薪的事多了去了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_someone_elses_shop_in_more_locations(self):
+        for text in ("县里的酒店倒闭了", "县里的厂倒闭了", "村子里的小卖部倒闭了", "巷口的理发店倒闭了",
+                     "路边的便利店关门倒闭了", "楼下的超市关门了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("我在县里开的厂倒闭了", ["倒闭"]), ("我的酒店倒闭了", ["倒闭"]), ("我的超市关门倒闭了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_wage_owed_with_me_or_a_duration_in_between(self):
+        for text, expected in (("老板欠我工资", ["欠工资"]), ("包工头欠我工资", ["欠工资"]), ("老板欠了我三个月工资", ["欠工资"]),
+                               ("公司欠我们工资", ["欠工资"]), ("欠我的工资一直不给", ["工资没发"]),
+                               ("工资被拖着不发", ["工资没发"]), ("工资迟迟不发", ["工资没发"]), ("工资一直不发", ["工资没发"]),
+                               ("工资从来没发过", ["工资没发"]), ("工资从没发过", ["工资没发"]),   # 时长夹在中间，按模式记
+                               ("工资一直没发过", ["工资一直没发"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("朋友被欠工资", "怕老板欠我工资"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_head_count_that_names_me_is_mine(self):
+        for text, expected in (("公司裁了两个人，我是其中之一", ["裁了"]), ("裁了两个人，其中一个是我", ["裁了"]),
+                               ("我们组裁了两个人，包括我", ["裁了"]), ("公司裁员二十人，我收到了通知", ["裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_weather_and_other_shops_are_not_hearsay(self):
+        for text, expected in (("好多店都在转让，生意不好做", ["生意不好做"]), ("外面在下雨，店里的生意不好", ["生意不好"]),
+                               ("到处在修路，店里生意惨淡", ["生意惨淡"]), ("外面都在裁员", []), ("大家都说行情差，到处都在裁员", [])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_slow_business_optimized_and_fried_variants(self):
+        for text, expected in (("生意一直不好", ["生意不好"]), ("生意最近不好", ["生意不好"]), ("生意实在不好", ["生意不好"]),
+                               ("生意一直不好做", ["生意不好做"]), ("生意越来越差", ["生意越来越差"]),
+                               ("把我优化了", ["把我优化了"]), ("公司把我优化了", ["把我优化了"]), ("公司优化掉了我", ["优化掉了我"]),
+                               ("老板炒我鱿鱼", ["炒我鱿鱼"]), ("老板把我炒鱿鱼了", ["把我炒鱿鱼"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("流程被优化了", "代码被优化了", "流程优化掉了", "朋友生意一直不好"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_pay_cut_with_a_particle_in_between(self):
+        for text, expected in (("领导给我降了薪", ["降薪"]), ("给我降了薪", ["降薪"]), ("降了薪", ["降薪"]), ("我被降了薪", ["降薪"]),
+                               ("被降了薪", ["降薪"]), ("工资降了", ["降薪"]), ("工资降了两成", ["降薪"]), ("工资被降了", ["降薪"]), ("去年工资降了", ["降薪"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("领导降了薪", "给同事降了薪", "朋友被降了薪", "老公工资降了", "听说工资降了",
+                     "怕被降了薪", "领导说要给我降了薪", "工资降了吗", "可能要降薪"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_dissuasion_with_the_negation_after_the_verb(self):
+        # 『别劝我关店』早已不算；语序反过来（『劝我别关店』）也不算——句子里没有说店已经关了
+        for text in ("劝我别关店", "劝我别急着关店", "让我别关店", "劝我们别关店", "朋友劝我别关店，可我还是要关",
+                     "劝我别慌，关店的事再想想", "关店的事还没定，先撑着"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("别劝我关店，店还是关了", ["店关了"]), ("关店的事我定了", ["关店"]), ("劝我别关店，但我已经把店关了", ["把店关了"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_closed_shop_with_an_adverb_in_between(self):
+        for text, expected in (("店已经关了", ["店关了"]), ("店还是关了", ["店关了"]), ("我们店早就关了", ["店关了"]), ("我的店已经关门了", ["店关了"]),
+                               ("别劝我关店，店还是关了", ["店关了"]), ("去年店已经关了", ["店关了"]), ("店是不是关了", ["店关了"]), ("公司已经关了", ["倒闭"]), ("厂已经关了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("店快要关了", "店会不会关", "隔壁的店已经关了", "邻居的店早就关了", "老板的店已经关了", "听说店已经关了",
+                     "去年店已经关了，后来重新开了一家"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
     def test_every_other_person_word_blocks_the_simplest_sentence(self):
         # 词表本身钉在这里：改丢任何一个词，或者多收一个自称词，这里都会报警
         self.assertEqual(tuple(sorted(router._CUE_OTHER_PERSON)), _OTHER_PERSON_WORDS)

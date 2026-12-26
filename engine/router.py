@@ -321,7 +321,8 @@ _CUE_RECENT = 12          # 担心 / 传闻只看这么近，再远的与处境�
 _CUE_LOOKAFTER = 14       # 处境词之后看这么远（可跨标点）：否认、已翻篇的迹象
 _CUE_PREV_CLAUSE = 30     # 紧邻的前两个小句各看这么长：假设词可以落在那里
 _CUE_NEGATION_NEAR = re.compile(r"[没未不]")              # 最近 4 字内：『不考虑关店』『没说过会裁员』；『没法经营只能关店』里的『没』离得远，不算
-_CUE_NEGATION_ADJACENT = re.compile(r"别(?:老|再|总|总是|去|成天|一天到晚)?(?:想着?|打算|考虑|提|劝|催|逼)(?:我)?$|无$|非$|非得$|非要$")  # 只认紧邻：『无法经营只能关店』里的『无』不算
+_CUE_NEGATION_ADJACENT = re.compile(r"别(?:老|再|总|总是|去|成天|一天到晚)?(?:想着?|打算|考虑|提|劝|催|逼)(?:我)?$"
+                                  r"|(?:劝|叫|让|求)我(?:们)?(?:千万|绝对)?(?:别|不用|不必)$|无$|非$|非得$|非要$")  # 只认紧邻：『无法经营只能关店』里的『无』不算
 _CUE_NEGATION_IDIOM = re.compile(r"不(愉快|错|好|幸|满|利|安)$")     # 这些『不』是形容词的一部分：『工作不愉快被裁员了』不是否认
 _CUE_REDUP_QUESTION = re.compile(r"(.)不\1")              # 『要不要』『关不关』是两难 / 疑问，不是否认
 _CUE_NEAR_MISS = re.compile(r"(差点儿?|差一(?:点儿?)?|险些|几乎|好在|幸亏|幸好|(?<!没)躲过|逃过).{0,2}$")
@@ -337,12 +338,16 @@ _CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假�
 _CUE_REALITY = re.compile(r"现在|如今|今年|这次|真的|确实|其实|到底|最终还是|后来|已经|眼下|当下|目前|毕竟|结果|终于|果然")
 # 传闻、媒体：说的是外面的事，不是我身上事。『网上开店』『做新闻的』是职业，不算
 _CUE_HEARSAY = re.compile(r"听说|据说|传闻|传言|(?<![做是干学跑采编当])新闻|网上(?!开|卖|做|接|直播|教|写|店|客|购|课)|报道|消息"
-                          r"|都说|都在说|都在传|都在转|视频里|群里|电视上说|电视里|报纸上|报上说|抖音上|抖音里|朋友圈|热搜|刷到|帖子里"
+                          r"|都说|都在说|都在传|都在转(?!让|租|移|行)|视频里|群里|电视上说|电视里|报纸上|报上说|抖音上|抖音里|朋友圈|热搜|刷到|帖子里"
     r"|网传|(?:外面|身边|周围|到处)(?:都)?在|(?:好多|很多|不少)(?:公司|厂|店)(?:都)?在")
+_CUE_HEARSAY_STRONG = re.compile(r"听说|据说|传闻|传言|新闻|网上|报道|消息|都说|都在说|都在传|都在转(?!让|租|移|行)|网传|视频里|群里|电视|报纸|热搜|刷到|帖子里")
+_CUE_HEARSAY_REPORTING = re.compile(r"说|讲|传|报道|议论|晒|聊|发帖|转发")
 # 『我在公司群里被通知裁员了』：我是被动的受事，同一个小句里的传闻词说的不是外面的事
 _CUE_SELF_PASSIVE = re.compile(r"我(?!们)[^，。]{0,8}?被")   # 『我们公司被报道裁员了』里的『我们』不算
 _CUE_HEARSAY_AFTER = re.compile(r"^的?(新闻|消息|报道|传闻|传言|风声|风险|几率|概率|可能性)"
-                                 r"|^的事[^，。]{0,4}(?:听说|听讲|知道了|看到了|刷到|网上看|新闻里)")      # 『裁员新闻』『倒闭的消息』『被裁员的风险』
+                                 r"|^的事[^，。]{0,4}(?:听说|听讲|知道了|看到了|刷到|网上看|新闻里)"
+                                 r"|^的事[^，。]{0,6}(?:谁没|见得多|听多了|天天有|常有|多了去了|多了|有的是|不稀奇|很常见|太常见)"
+                                 r"|^的事[^，。]{0,4}(?:再想想|再考虑|再说|再议|还没定|没定|先放一放|放一放|先不定)")      # 『裁员新闻』『倒闭的消息』『被裁员的风险』
 # 『丢了工作证』丢的是证件；『被辞退了证都开了』不是。『失业证明怎么开』『失业证该怎么办』是打听怎么办证，
 # 与『失业保险怎么领』同一待遇；『失业证办不下来』说的是办不下来这件事，照常算
 _CUE_AFTER_CERTIFICATE = re.compile(
@@ -367,7 +372,7 @@ _CUE_COMMENT_ABOUT_OTHERS = re.compile(   # 『被裁员的我也认识几个』
 _CUE_STATE_CUES = ("撑不住", "撑不下去")   # 『快撑不住了』是正在恶化的现状；『快倒闭了』是还没发生
 # 未然：『公司要裁员』『我快失业了』『老板要给我降薪了』『这样下去会失业』『眼看要关店了』；
 # 『公司面临裁员』『公司或将裁员』『店迟早倒闭』
-_CUE_UNREALIZED = re.compile(r"(准备|计划|打算|想要|即将|将要|将会|可能|也许|说不定|预计|眼看|快要|面临|或将|迟早|濒临|酝酿|着手|想|要|会|快)"
+_CUE_UNREALIZED = re.compile(r"(准备|计划|打算|想要|即将|将要|将会|可能|也许|说不定|预计|眼看|快要|面临|或将|迟早|濒临|酝酿|着手|急着|想|要|会|快)"
                              r"(?:给|把|让|叫|被|是|又|都|也|再|还|我|们|要|快)*$")
 _CUE_OPEN_CHOICE = re.compile(r"(?:会|要|能不能|会不会)[^，。]{0,8}还是$")   # 『老板会给我涨薪还是降薪』——还没定
 # 不带『会 / 要』的两难（『是给我升职还是降薪』『调岗还是降薪』）要句子里另有『还没定』一类的未定标记才算；
@@ -393,10 +398,13 @@ _CUE_AFTER_DENIAL = re.compile(
 # 『怎么申请 / 怎么领 / 在哪里办 / 申领 / 关系转移』是问手续，与『怎么办』『怎么维权』（问处境本身）不同；
 # 『被裁员的事让我睡不着』的『事』是自己的事，不是话题——『裁员的事就不提了』由否认那一表去挡。
 # 『裁员名单上有我』：名单里点到我的照常记
+_CUE_COUNT_NAMES_ME = re.compile(
+    r"我是其中|其中一个是我|其中之一是我|包括我|就有我|也有我|(?:我|我们)(?:也)?(?:收到了?|接到|被通知|被约谈|被叫去|被谈话)")
 _CUE_LIST_HAS_ME = re.compile(r"^了?名单(?:里|上|中|之中|当中)?(?:也|都|就)?(?:有|包括)我(?:$|[，。！？；、,.!?;:…—]|也|都|就|一个|们|的)")
 # 『公司又在裁员了』『公司在裁员』『公司开始裁员了』：公司 / 厂 / 部门正在裁，句子里没点到我的，不是我的现状
 _CUE_COMPANY_ACTOR = re.compile(
-    r"(?:公司|集团|企业|单位|厂里?|部门|车间|门店|银行|学校|医院)(?:又|也|都|还|在|正在|开始|已经开始|又开始|已经在|又要在)+[^，。]{0,3}$")
+    r"(?:公司|集团|企业|单位|厂里?|部门|车间|门店|银行|学校|医院|总部|分行|支行|分部|事业部|[\u4e00-\u9fff]{1,4}部)"
+    r"(?:又|也|都|还|在|正在|开始|已经开始|又开始|已经在|又要在)+[^，。]{0,3}$")
 _CUE_AFTER_TOPICAL = re.compile(
     r"^了?(赔偿|补偿|怎么算|怎么赔|如何赔|赔多少|能赔|政策|标准|职工|人员|员工|职员|工人|学生|客户|一批人|名单|流程|方案"
     r"|着落|的套路|谈判|面谈|沟通|谈话|学籍|党籍|N\+1|潮|率"
@@ -479,10 +487,11 @@ _CUE_JOINT_LIST = ("我", "我们", "我俩", "我们俩", "本人", "我自己"
 # 『我们小区那家健身房倒闭了』——方位词（可隔『门口 / 旁边 / 的』）加店种名词。
 # 店是『我开的 / 我盘下的 / 我的 / 我们公司的』时不算（那些写法里过不了『的』）
 _CUE_OTHER_PLACE = re.compile(
-    r"(?:楼[下上]?|对面|旁边|附近|小区|村(?:里|口|头)?|村口|村头|街口|街上|路口|合作|房东|邻居|门口|镇上|县城|写字楼|商场"
-    r"|工业园(?:区)?|园区|车站|菜市场)"
+    r"(?:楼[下上]?|对面|旁边|附近|小区|村子?(?:里|口|头)?|村口|村头|街口|街上|路口|巷口|路边|桥头|街角|合作|房东|邻居|门口"
+    r"|镇上|县城|县里|写字楼|商场|工业园(?:区)?|园区|车站|菜市场)"
     r"(?:的|门口|旁边|楼下|附近|里面|下面|那边|这边|里|中){0,2}(?:那|这)?(?:家|间|个)?[^，。的]{0,5}"
-    r"(?:店|馆|房|公司|厂|企业|铺子?|商行|摊|档口|门面|门市|作坊|吧|市|场|中心|室|厅|酒店|宾馆|旅馆|宿|站|所|院|园|台|柜|部)$")
+    r"(?:店|馆|房|公司|厂|企业|铺子?|商行|摊|档口|门面|门市|作坊|吧|市|场|中心|室|厅|酒店|宾馆|旅馆|宿|站|所|院|园|台|柜|部)"
+    r"(?:(?:都|也|已经|早就)?(?:关门|停业|歇业|转让|开不下去|撑不下去|撑不住|倒闭|关店|关了))?$")
 _CUE_SELF_OBJECT = re.compile(r"(?:把|让|叫|给)我$")                   # 『老板把我裁了』——宾语是我
 # 『老板辞退了我』：动词后的『了我』，后面接的是句读或承接词；『辞退了我弟』不是我
 _CUE_ME_AFTER = re.compile(r"^(了|掉了)我(?:们)?(?:$|[，。！？；、,.!?;:…—]|以后|之后|才|就|也|都|还|现在|到|连|的时候|这事|这件事)")
@@ -490,7 +499,7 @@ _CUE_ME_AFTER = re.compile(r"^(了|掉了)我(?:们)?(?:$|[，。！？；、,.!
 _CUE_ME_BARE_AFTER = re.compile(r"^我(?:们)?(?:$|[，。！？；、,.!?;:…—]|我)")
 _CUE_WAGE_CUES = ("欠薪", "拖欠工资", "工资拖欠", "发不出工资", "工资发不出",
                   "欠工资", "没发工资", "不发工资", "工资没发", "拖欠我们工资")
-_CUE_WAGE_AGENT = ("老板", "领导")   # 欠薪类线索里的他称词，只有是欠钱的一方时（『老板欠薪三个月』）才算我的事；
+_CUE_WAGE_AGENT = ("老板", "领导", "包工头", "经理", "主管", "厂长")   # 欠薪类线索里的他称词，只有是欠钱的一方时（『老板欠薪三个月』）才算我的事；
                                       # 『表哥没发工资』『朋友被欠薪』是别人的事
 # 『被优化了』既可以是裁员的委婉语，也可以是流程 / 代码 / 简历真的被改好了——宾语不是人就不算处境
 _CUE_NOT_A_PERSON = ("流程", "代码", "系统", "方案", "结构", "算法", "模型", "页面", "性能",
@@ -502,6 +511,39 @@ _CUE_CUT_OBJECTS = _CUE_NOT_A_PERSON + ("预算", "经费", "照片", "图片", 
                                       "费用", "开支", "成本", "面积", "尺寸", "菜单", "订单", "项目", "编制", "名额", "人员",
                                       "布料", "图纸", "片段", "时长", "字数", "课时", "文稿", "稿子", "文字", "台词", "歌词")
 _CUE_CUT_OBJECT_AFTER = re.compile(r"^(?:一块|一张|一段|一截|一节|一页|一件)(?:布|纸|照片|视频|料|肉|蛋糕)")
+# 被字句里『被』之前的主语：是人、是单位、是时间，说的才可能是当事人的裁员（『我被裁了』『我们部门被裁了』『上个月被裁了』）；
+# 『年终奖被裁了』『班车被裁了』『一半人被裁了』的主语不是——黑名单枚举不完，改看这一条
+_CUE_EMPLOYER_WORDS = re.compile(r"公司|单位|厂|企业|集团|部门|团队|组|车间|编制|岗位|职员|员工|同事|工友|人事|HR|客服|前台|后厨|班组|科室")
+_CUE_TIME_SUBJECT = re.compile(
+    r"^(?:上|下|这|那|前|去|今|当|明)?(?:个|半)?[^，。]{0,3}(?:月|年|周|星期|天|季度|初|底|末|时候|期间|以来)$"
+    r"|^(?:刚|刚刚|已经|早就|前段时间|前不久|年前|年初|年底|试用期|实习期|头一年|第一年|年后|年后回来|年前)$")
+
+
+_CUE_BEFORE_PASSIVE_ADVERB = re.compile(
+    r"(?:还是|现在|如今|最后|果然|终究|终于|真的|已经|早就|刚刚|结果|后来|当年|当初|注定|难免|恐怕|可能|思来想去|想来想去"
+    r"|早晚|迟早|到底|竟然|居然|偏偏|反正|总归|好像|似乎|肯定|确实|的确|其实|本来|原本|原来|怕什么来什么|仍然|依旧|照样"
+    r"|说不定|一下子|常常|经常|总是|就是|真是|又|也|都|就|才|再|刚|真|却|竟|早|晚|总|老|仍|是|得|会|要)$")
+
+
+def _cut_is_not_a_layoff(clause: str, cue: str, after: str) -> bool:
+    """裸『被裁 / 裁了 / 裁掉』裁的是不是钱、物、服务，而不是人。"""
+    if cue not in ("被裁", "裁了", "裁掉"):
+        return False
+    if any(n in clause for n in _CUE_CUT_OBJECTS) or _CUE_CUT_OBJECT_AFTER.match(after):
+        return True
+    patient = clause.split("被")[0] if "被" in clause else (clause if cue.startswith("被") else "")
+    while True:   # 『现在还是被裁了』——剥掉状语，剩下的才是被裁的对象
+        m = _CUE_BEFORE_PASSIVE_ADVERB.search(patient)
+        if not m:
+            break
+        patient = patient[:m.start()]
+    if patient and not _has_person_marker(patient) and not _CUE_EMPLOYER_WORDS.search(patient) \
+            and not _CUE_TIME_SUBJECT.match(patient):
+        return True   # 『年终奖被裁了』『一半人被裁了』
+    m = re.search(r"把([^，。]{1,8})$", clause)
+    if m and not _has_person_marker(m.group(1)) and not _CUE_EMPLOYER_WORDS.search(m.group(1)):
+        return True   # 『把裤脚裁掉了』
+    return False
 # 『炒』的另一个意思：这些词在句子里时，『被炒了』说的是菜
 _CUE_STIR_FRY = re.compile(r"(?:菜|饭|鸡蛋|蛋|肉|虾|面|米粉|河粉|牛河|花生|瓜子|豆|栗子|酱|馅|鱿鱼)$")
 
@@ -510,6 +552,10 @@ def _clause_suffix(text: str, pos: int, window: int) -> str:
     """pos 之后同小句的文字（遇标点即截断，最多 window 字）——_clause_prefix 的镜像。"""
     parts = _CLAUSE_BREAK_RE.split(text[pos: pos + window])
     return parts[0] if parts else ""
+
+
+def _is_wage_cue(cue: str) -> bool:
+    return cue in _CUE_WAGE_CUES or (cue.endswith("工资") and cue[:1] in ("欠", "拖"))
 
 
 def _has_person_marker(clause: str) -> bool:
@@ -555,7 +601,7 @@ def _postposed_is_other(cue: str, after: str, rest: str):
         named = _nearest_person(rest)
         return True if named is None else not (named[0] or _CUE_JOINT_SUBJECT.match(rest))
     copula = _CUE_PREDICATE_IS.match(rest)
-    if copula and cue not in _CUE_WAGE_CUES:
+    if copula and not _is_wage_cue(cue):
         subject, predicate = rest[:copula.end("subject")], rest[copula.end():]
         who = _nearest_person(subject)
         if who is None:
@@ -571,7 +617,7 @@ def _postposed_is_other(cue: str, after: str, rest: str):
         if _CUE_COMMENT_ABOUT_OTHERS.match(rest[listed.end():]):
             return True   # 『失业的同学里我也认识几个』
         return not (named[0] or _CUE_JOINT_SUBJECT.match(rest))
-    if cue in _CUE_WAGE_CUES or _nearest_person(rest) is None:
+    if _is_wage_cue(cue) or _nearest_person(rest) is None:
         return None
     return not _postposed_topic_is_mine(rest)
 
@@ -622,7 +668,7 @@ def _cue_is_about_someone_else(clause: str, cue: str, after: str, prev_clause: s
         return False
     if "被" in clause and not passive_patient_other:
         return False
-    if cue in _CUE_WAGE_CUES:
+    if _is_wage_cue(cue):
         agent = nearest[1] in _CUE_WAGE_AGENT
         before_agent = clause[:clause.rfind(nearest[1])]
         others_before = any(not _describes_the_speaker(clause, m.start()) for m in _CUE_OTHER.finditer(before_agent))
@@ -632,7 +678,8 @@ def _cue_is_about_someone_else(clause: str, cue: str, after: str, prev_clause: s
 
 def _cue_is_over(text: str, cue: str, idx: int, before: str, after: str, prev_clause: str) -> bool:
     """处境词说的是一段已经翻篇的往事吗（『去年失业过一次，后来上岸了』『之前失业的时候』）。"""
-    if after.startswith("过") and not after.startswith("过了") and not _CUE_STILL_AFTER.search(after):
+    if (after.startswith("过") and not after.startswith("过了") and not _CUE_STILL_AFTER.search(after)
+            and not re.search(r"(?:从来|从|一直|还|总|老)没", before + cue)):   # 『工资从来没发过』『工资一直没发过』是持续态
         return True
     if not _CUE_PAST.search(before) or _CUE_STILL_AFTER.search(after):
         return False
@@ -665,7 +712,7 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     if cue.startswith("被优化") and before.endswith(_CUE_NOT_A_PERSON):
         return False
     # 『预算被裁了一半』『我把视频裁掉了一段』『我裁了一块布』：裁的不是人（『被公司裁了』『我们部门被裁了一半』才是）
-    if cue in ("被裁", "裁了", "裁掉") and (any(n in clause for n in _CUE_CUT_OBJECTS) or _CUE_CUT_OBJECT_AFTER.match(after)):
+    if _cut_is_not_a_layoff(clause, cue, after):
         return False
     if cue in ("被炒了", "被炒鱿鱼", "把我炒了") and _CUE_STIR_FRY.search(clause):
         return False   # 『菜被炒了』『饭被炒了』
@@ -673,7 +720,8 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
         return False   # 『被裁了我才知道』是被字句加『了』，不是『老板裁了我』；由『被裁』那一处去记
     suffix = _clause_suffix(text, cue_end, 10)
     if (_CUE_AFTER_DENIAL.search(after)
-            or (_CUE_AFTER_TOPICAL.match(suffix) and not _CUE_LIST_HAS_ME.match(suffix))
+            or (_CUE_AFTER_TOPICAL.match(suffix) and not _CUE_LIST_HAS_ME.match(suffix)
+                and not _CUE_COUNT_NAMES_ME.search(text[cue_end: cue_end + 24]))
             or (cue.endswith("没发") and re.match(r"^(货|票|生|现)", after))   # 『工资没发货款』
             or _CUE_HEARSAY_AFTER.match(_clause_suffix(text, cue_end, 6))
             or _CUE_AFTER_CERTIFICATE.match(_clause_suffix(text, cue_end, 8))):
@@ -687,8 +735,8 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     # 两难：『要不要关店』；处境词的首字补全了正反问——『关不』+『关店』——是真在为难，不是否认
     if _CUE_REDUP_QUESTION.search(before[-3:]) or _CUE_REDUP_QUESTION.fullmatch(before[-2:] + cue[:1]):
         return True
-    # 否认。『找不到工作』本身就是否定式的现状，前面的『一直没』不是对它的否认
-    if cue != "找不到工作":
+    # 否认。否定式的线索（『找不到工作』『工资没发过』『没发工资』）本身就是现状，前面的『一直没 / 从来没』不是对它的否认
+    if not re.search(r"[没无不]", cue):
         tail = _CUE_REDUP_QUESTION.sub("", before[-4:].replace("不得不", ""))
         if (_CUE_NEGATION_NEAR.search(tail) and not _CUE_NEGATION_IDIOM.search(before)) or _CUE_NEGATION_ADJACENT.search(before):
             return False
@@ -699,15 +747,18 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     hypothetical = _CUE_HYPOTHETICAL.search(clause) or (
         not _CUE_REALITY.search(clause) and _CUE_HYPOTHETICAL.search(prev2 + " " + prev1))
     # 传闻看整个小句；前一个小句在转述（『大家都说今年行情差，裁员的多』）而本小句没点到我的，也不算
+    # 前一个小句只有『外面在 / 好多店都在』这种弱说法时，还要有转述动词才算传闻（『外面在下雨，店里生意不好』不是）
+    prev_hearsay = _CUE_HEARSAY.search(prev1) and (
+        _CUE_HEARSAY_STRONG.search(prev1) or _CUE_HEARSAY_REPORTING.search(prev1))
     hearsay = (_CUE_HEARSAY.search(before) and not _CUE_SELF_PASSIVE.search(clause)) or (
-        _CUE_HEARSAY.search(prev1) and not _CUE_SELF.search(clause) and "我" not in cue)
+        prev_hearsay and not _CUE_SELF.search(clause) and "我" not in cue)
     if hypothetical or hearsay:
         return False
     if _cue_is_over(text, cue, idx, before, after, prev1):
         return False
     if _cue_is_about_someone_else(clause.rstrip("了"), cue, after, prev1):
         return False
-    if (cue not in _CUE_WAGE_CUES and "我" not in cue and not _CUE_SELF.search(text)
+    if (not _is_wage_cue(cue) and "我" not in cue and not _CUE_SELF.search(text)
             and (_CUE_COMPANY_ACTOR.search(before) or before.startswith("开始"))):
         return False   # 『公司又在裁员了』：公司在裁，句子里没点到我的
     not_yet = _CUE_OPEN_CHOICE.search(before) or (
@@ -768,7 +819,7 @@ _CUE_SCORING_BRIDGE = {"拖欠工资": "欠薪", "工资拖欠": "欠薪", "发�
                        "工资一直没发": "欠薪", "工资也没发": "欠薪", "工资还没发": "欠薪", "工资没发过": "欠薪",
                        "店关了": "关店", "关了店": "关店", "把店关了": "关店", "关掉店": "关店", "把店关掉": "关店",
                        "生意不好做": "生意难做", "生意不好": "生意难做", "生意冷清": "生意难做",
-                       "裁了": "裁员", "裁掉": "裁员", "把我裁掉": "裁员", "把我炒了": "裁员", "被炒了": "裁员", "被炒鱿鱼": "裁员", "被迫离职": "裁员",
+                       "裁了": "裁员", "裁掉": "裁员", "把我裁掉": "裁员", "把我炒了": "裁员", "被炒了": "裁员", "被炒鱿鱼": "裁员", "被迫离职": "裁员", "把我优化了": "裁员", "优化掉了我": "裁员", "炒我鱿鱼": "裁员",
                        "生意越来越差": "生意难做", "没生意": "生意难做"}
 
 
@@ -796,7 +847,16 @@ def _hard_times_scoring_pairs(situation: str) -> list:
 _CUE_PATTERNS = ((re.compile(r"工资(?:[^，。]{0,6}?)没发(?![货票生现])"), "工资没发"),
                 (re.compile(r"生意(?:[^，。]{0,3}?)冷清"), "生意冷清"),
                 (re.compile(r"被[^，。]{1,4}炒了"), "被炒了"),            # 『被老板炒了』『被公司炒了』
-                (re.compile(r"(?:老板|领导|经理|公司|单位)[^，。]{0,3}炒了我"), "把我炒了"))
+                (re.compile(r"(?:老板|领导|经理|公司|单位)[^，。]{0,3}炒了我"), "把我炒了"),
+                (re.compile(r"(?:欠|拖)(?:了|着|过)?(?:我|我们)?(?:的)?(?:[^，。发没不]{0,5}?)工资"), "欠工资"),   # 『老板欠我工资』
+                (re.compile(r"工资(?:[^，。]{0,4}?)(?:拖着不发|迟迟不发|一直不发|迟迟没发|拖着没发|拖着不给|迟迟不给"
+                            r"|就是不发|老是不发|一直不给)"), "工资没发"),                                # 『工资迟迟不发』
+                (re.compile(r"生意(?:[^，。]{0,4}?)不好做"), "生意不好做"),                                  # 『生意一直不好做』
+                (re.compile(r"生意(?:[^，。]{0,4}?)不好"), "生意不好"),                                      # 『生意最近不好』
+                (re.compile(r"降(?:了|过)薪"), "降薪"),                                                        # 『领导给我降了薪』『被降了薪』
+                (re.compile(r"工资(?:[^，。要会想可能]{0,3}?)降了(?![吗么呢])"), "降薪"),                     # 『工资降了两成』；『工资降了吗』是问句
+                (re.compile(r"店(?:[^，。要快将会想]{0,4}?)关(?:了|门了)"), "店关了"),                          # 『店已经关了』『店还是关了』
+                (re.compile(r"(?:公司|厂)(?:[^，。要快将会想]{0,4}?)关(?:了|门了)"), "倒闭"))                  # 『公司已经关了』
 
 
 # 『寒冬重读』系列在启发库里的位置（path 相对于 inspiration/ 根目录）

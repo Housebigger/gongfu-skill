@@ -795,17 +795,17 @@ class TestHardTimesRouting(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), expected)
         for text in ("领导降了薪", "给同事降了薪", "朋友被降了薪", "老公工资降了", "听说工资降了",
-                     "怕被降了薪", "领导说要给我降了薪", "工资降了吗", "可能要降薪"):
+                     "怕被降了薪", "领导说要给我降了薪", "工资降了吗", "工资降了没", "工资降了没有", "可能要降薪"):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
 
     def test_dissuasion_with_the_negation_after_the_verb(self):
         # 『别劝我关店』早已不算；语序反过来（『劝我别关店』）也不算——句子里没有说店已经关了
         for text in ("劝我别关店", "劝我别急着关店", "让我别关店", "劝我们别关店", "朋友劝我别关店，可我还是要关",
-                     "劝我别慌，关店的事再想想", "关店的事还没定，先撑着"):
+                     "劝我别慌，关店的事再想想", "关店的事还没定，先撑着", "别劝我把店关了", "别催我把店关了"):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
-        for text, expected in (("别劝我关店，店还是关了", ["店关了"]), ("关店的事我定了", ["关店"]), ("劝我别关店，但我已经把店关了", ["把店关了"])):
+        for text, expected in (("别劝我关店，店还是关了", ["店关了"]), ("关店的事我定了", ["关店"]), ("劝我别关店，但我已经把店关了", ["把店关了"]), ("别劝我把店关了，可我还是把店关了", ["把店关了"])):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), expected)
 
@@ -816,6 +816,39 @@ class TestHardTimesRouting(unittest.TestCase):
                 self.assertEqual(self._cues(text), expected)
         for text in ("店快要关了", "店会不会关", "隔壁的店已经关了", "邻居的店早就关了", "老板的店已经关了", "听说店已经关了",
                      "去年店已经关了，后来重新开了一家"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_closed_shop_pattern_needs_the_end_of_the_clause(self):
+        # 增量复核（B 审查员）：『店里关了灯』『在公司关了空调』是普通句——『关了』后面还跟着东西，不是关店；检索证据也不给
+        for text in ("店里关了灯", "我在公司关了灯，锁门下班", "昨天在公司关了空调才走", "出差前把厂里关了闸", "我在公司关了窗就走了",
+                     "他在店里关了音响", "下班时公司关了大灯", "他在公司关了电脑才下班", "公司已经关了吗"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+                self.assertFalse(router._hard_times_evidence(text))
+        for text, expected in (("店已经关了，工资还欠着", ["店关了"]), ("店关了三年了", ["店关了"]), ("店关了以后，我一直在打零工", ["店关了"]),
+                               ("公司已经关门了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_head_count_naming_me_in_more_shapes(self):
+        # 增量复核（A 审查员）：人数后面点到我的更多写法
+        for text, expected in (("这波裁员二十人，我就是其中之一", ["裁员"]), ("这波裁员二十人，我们就是其中的两个", ["裁员"]),
+                               ("这次裁了十个人，名单里有我", ["裁了"]), ("裁了五个人，我在名单上", ["裁了"]),
+                               ("这次裁了八个人，通知了我", ["裁了"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("这波裁员二十人，没有我", "这次裁了十个人，名单里有他", "这波裁员二十人，他们就是其中的两个"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_optimized_or_fried_squid_by_name(self):
+        # 增量复核（A 审查员）：与『被公司裁了』『被老板炒了』同形；被优化的宾语不是人的照旧不算
+        for text, expected in (("被公司优化了", ["被优化了"]), ("被单位优化了", ["被优化了"]), ("被厂里优化掉了", ["被优化了"]),
+                               ("被公司炒鱿鱼了", ["被炒鱿鱼"]), ("被领导炒鱿鱼", ["被炒鱿鱼"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("流程被公司优化了", "简历被单位优化了", "方案被公司优化掉了", "同事被公司优化了"):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
 
@@ -933,6 +966,16 @@ class TestHardTimesFinances(unittest.TestCase):
         # 孪生句：钱确实回来了
         for text in ("存款亏了又赚回来了", "存款被骗过，现在又攒回来了", "存款借给亲戚应急，下个月就还",
                      "存款被套过，今年解套了", "存款借出去了，还回来了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
+    def test_unlocking_that_is_only_hoped_for_is_not_a_fact_either(self):
+        # 增量复核（B 审查员）：『等解套了再说』『要是解套了就出来』是假设，钱还没回来
+        for text in ("存款套牢了，等解套了再说", "存款套牢了，等解套了我就收手", "存款被套了，要是解套了就赶紧出来",
+                     "存款被套了，什么时候解套了什么时候撤", "存款被套了，一旦解套了就全卖"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+        for text in ("存款被套过，今年解套了", "存款被套了，上个月已经解套", "存款被套过，后来解套了"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 

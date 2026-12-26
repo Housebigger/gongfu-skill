@@ -380,6 +380,45 @@ class TestHardTimesRouting(unittest.TestCase):
     def test_all_but_gone_is_strong_enough_to_survive_a_relief(self):
         self.assertEqual(routed("不知道该怎么办，存款所剩无几，够撑俩月")["extracted_info"]["finances"], "紧张")
 
+    # ── 第五轮终审（NOT_READY）用来攻破守卫的句子 ────────────────────────────
+
+    def test_patient_named_after_the_cue_in_other_shapes_is_judged_too(self):
+        # 『被裁员的确实是我朋友』『被裁的名单里有我爸』——受事后置不只有『……的是 X』一种写法
+        for text in ("被裁员的确实是我朋友", "被裁员的那个人是我朋友", "被辞退的那个人是我同事", "失业的那个人是我朋友",
+                     "被裁的名单里有我爸", "下岗的那批人里有我爸", "公司倒闭的那家是我叔的", "被裁员的还不知道是谁",
+                     "去年被裁的那批人里就有我爸", "去年失业的那个人是我哥", "当年下岗的名单里有我爸",
+                     "以前被辞退的人里就有我姐"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：后面点到的确实是我
+        for text, expected in (("被裁员的还有我", ["被裁员"]), ("被裁的名单里有我", ["被裁"]), ("被裁员的有我一个", ["被裁员"]),
+                               ("去年被裁的那批人里就有我", ["被裁"]), ("被裁员的我不知道怎么办", ["被裁员"]),
+                               ("失业的还有我", ["失业"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_someone_elses_boss_is_not_my_boss(self):
+        for text in ("朋友公司的老板欠薪", "表哥公司的老板拖欠工资", "他们领导拖欠工资", "老板的朋友没发工资"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        for text, expected in (("我们公司的老板欠薪", ["欠薪"]), ("老板欠薪三个月", ["欠薪"]), ("没发工资的老板跑了", ["没发工资"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        self.assertEqual(self._cues("被欠薪的有我哥"), [])
+
+    def test_certificate_phrases_do_not_hide_a_layoff(self):
+        # 『丢了工作证』丢的是证件；『被辞退了证都开了』说的正是被辞退这件事
+        for text, expected in (("被辞退了证都开了", ["被辞退"]), ("被辞退了证明都开好了", ["被辞退"]),
+                               ("失业证办不下来", ["失业"]), ("裁员证明开出来了", ["裁员"]), ("丢了工作证", [])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_every_other_person_word_blocks_the_simplest_sentence(self):
+        # 词表里每一个他称词都要在『X 被裁员了』里起作用——改丢了任何一个词，这里都会报警
+        for word in router._CUE_OTHER_PERSON:
+            with self.subTest(word=word):
+                self.assertEqual(self._cues(f"{word}被裁员了"), [])
+
     def test_layoff_and_wage_synonyms_are_cues(self):
         for text, expected in (("公司把我裁了", ["把我裁了"]), ("被辞退了", ["被辞退"]), ("被解雇了", ["被解雇"]),
                                ("下岗了", ["下岗"]), ("拖欠工资三个月", ["拖欠工资"]), ("工资拖欠三个月", ["工资拖欠"]),
@@ -514,7 +553,7 @@ class TestHardTimesToolkit(unittest.TestCase):
 
     def test_inspiration_retrieval_translates_the_users_wording(self):
         # 用户说『拖欠工资』，系列文章里写的是『欠薪』——检索要把处境词换算成文章里的说法
-        for text in ("老板拖欠工资三个月了", "被公司开除了，很迷茫", "店里倒闭了"):
+        for text in ("老板拖欠工资三个月了", "被公司开除了，很迷茫", "店里倒闭了", "老板裁了我", "公司要求我们主动辞职"):
             with self.subTest(text=text):
                 hits = router.get_mao_inspiration(text, None, limit=3)
                 self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)

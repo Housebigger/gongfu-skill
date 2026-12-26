@@ -12,7 +12,7 @@ methodology/
 │                                     把思想武器跟具体行业挂钩
 │
 ├── mao_zedong_thought/              毛泽东思想
-│   ├── reference/                   原料库（230 篇原文）
+│   ├── reference/                   原料库（229 篇原文）
 │   └── inspiration/                 启发库（1554 篇当代转译 × 7 主题）
 │
 ├── marxism/                         马克思主义
@@ -39,7 +39,7 @@ methodology/
 
 | 体系 | reference | inspiration | 引擎接入方式 |
 |---|---|---|---|
-| 毛泽东思想 | 230 篇 | 1554 篇（7 主题铺满） | 工具进 `methodology-tools.yaml`；启发库被引擎实时检索（带缓存）；「寒冬重读」系列蒸馏为 `hard-times-tools.yaml`，按处境线索注入 |
+| 毛泽东思想 | 229 篇 | 1554 篇（7 主题铺满） | 工具进 `methodology-tools.yaml`；启发库被引擎实时检索（带缓存）；「寒冬重读」系列蒸馏为 `hard-times-tools.yaml`，按处境线索注入 |
 | 马克思主义 | 44 篇（马 9 / 恩 12 / 列 23） | 30 篇 | 启发库被引擎实时检索 + `marxism-tools.yaml` |
 | 邓小平理论 | 8 篇 | 4 篇（仅 3 主题有内容） | 启发库被引擎实时检索 + `deng-tools.yaml` |
 | 习近平思想 | 10 篇 | 2 篇（仅 today_life 有内容） | 工具进 `xi-tools.yaml`；启发库被引擎实时检索（带缓存） |

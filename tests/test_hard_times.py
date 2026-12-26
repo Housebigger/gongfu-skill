@@ -41,7 +41,8 @@ class TestHardTimesRouting(unittest.TestCase):
         result = routed(CLOSE_SHOP)
         self.assertEqual(result["route_to"], ["problem-diagnosis"])
         self.assertEqual([i["intent"] for i in result["detected_intents"]], ["困境迷茫"])
-        self.assertGreaterEqual(set(cues_of(CLOSE_SHOP)), {"关店", "生意惨淡", "撑不住"})
+        # 按 YAML 顺序、只报命中的那几条（与 SKILL.md 用例 7 的画像一致）
+        self.assertEqual(result["extracted_info"]["hard_times_cues"], ["关店", "生意惨淡", "撑不住"])
 
     def test_bare_layoff_is_routed_and_reports_only_the_longest_cue(self):
         result = routed("上个月被裁员了")
@@ -224,6 +225,85 @@ class TestHardTimesRouting(unittest.TestCase):
         # 孪生句：还只是担心
         self.assertEqual(self._cues("很担心真的会裁员"), [])
 
+    # ── 第三轮终审（NOT_READY）用来攻破守卫的句子 ────────────────────────────
+
+    def test_kin_and_partners_are_someone_else(self):
+        # 他称词表要盖住亲属与伴侣的常用说法——少一个，就会把亲戚的失业记成本人的处境
+        for text in ("我表哥失业了", "丈母娘降薪了", "公公婆婆都降薪了", "我岳父被欠薪三个月", "我男友失业了",
+                     "我对象失业了", "嫂子被裁员了", "姐夫关店了", "我弟失业了", "女朋友失业了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_object_me_exemption_stays_inside_the_clause(self):
+        # 『同事被裁了｜我怕下一个是我』：『我』是下一小句的主语，不是受事
+        for text in ("同事被裁了我怕下一个是我", "我弟弟被裁员了我很担心", "老公被裁员了我很难过", "老板辞退了我弟"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：宾语确实是『我』
+        for text, expected in (("被裁了我才知道储蓄的重要", ["被裁"]), ("老板辞退了我", ["辞退"]),
+                               ("老板辞退了我，一句话没解释", ["辞退"]), ("我被裁员了我很慌", ["被裁员"]),
+                               ("领导劝退我", ["劝退"]), ("老板辞退我", ["辞退"]), ("公司开除我", ["开除"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        # 『朋友被公司辞退｜我也很难受』：小句里有别人被…，后面的『我』不是宾语；打算还不算现状
+        for text in ("朋友被公司辞退我也很难受", "同事被辞退我现在慌了", "老板想开除我", "我想关店"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        self.assertEqual(self._cues("我想来想去只能关店"), ["关店"])
+        # 『不愉快』『心情不好』里的『不』是形容词的一部分，不是对处境词的否认
+        self.assertEqual(self._cues("工作不愉快被裁员了"), ["被裁员"])
+        self.assertEqual(self._cues("心情不好失业了"), ["失业"])
+
+    def test_hypothesis_word_in_the_two_clauses_before_counts(self):
+        # 逗号不该切断假设：『如果店里继续亏下去，只能关店了』
+        for text in ("如果店里继续亏下去，只能关店了", "万一还不上钱，只能关店了怎么办",
+                     "万一疫情再反复，订单继续往下掉，工厂只能倒闭了", "真到了那一天，只能关店",
+                     "如果不行我就回老家，当初就不会关店"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：本小句已经回到现实，前面小句的假设词管不到这里
+        for text, expected in (("如果不行我就回老家，现在只能关店了", ["关店"]),
+                               ("旺季没来房东又涨租，只能关店了", ["关店"]),
+                               ("去年降薪的我今年又被降了", ["降薪"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_paperwork_and_the_hr_side_are_topics(self):
+        for text in ("失业救济金怎么申请", "非法解雇怎么赔", "我负责辞退谈判", "我是HR，专门负责辞退面谈"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        self.assertEqual(self._cues("被违法解雇了，想维权"), ["解雇"])
+
+    def test_past_period_named_by_a_time_word_is_not_current(self):
+        # 『之前失业的时候』『去年倒闭的那家店』——过去时间词加上定语，说的是一段往事
+        for text in ("之前失业的时候", "去年倒闭的那家店", "去年失业的那种感觉又来了", "前年降薪的那段日子"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_common_ways_of_saying_it_are_cues(self):
+        for text, expected in (("我丢了工作，很迷茫", ["丢了工作"]), ("工作没了", ["工作没了"]),
+                               ("被公司劝退了", ["劝退"]), ("老板欠工资三个月", ["欠工资"]),
+                               ("公司三个月没发工资了", ["没发工资"]), ("公司变相逼人辞职", ["逼人辞职"]),
+                               ("被要求主动辞职", ["要求主动辞职"]), ("公司逼我辞职", ["逼我辞职"]),
+                               ("被迫辞职了", ["被迫辞职"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        # 新词照样过守卫
+        for text in ("怕丢了工作", "老公丢了工作", "朋友被劝退了", "如果丢了工作怎么办", "表哥没发工资",
+                     "公司劝退了一批人", "学校劝退学生", "我想主动辞职"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_open_choice_about_the_future_is_not_current(self):
+        self.assertEqual(self._cues("老板会给我涨薪还是降薪"), [])
+        self.assertEqual(self._cues("老板最终还是给我降薪了"), ["降薪"])
+
+    def test_someone_elses_place_is_not_mine_and_a_list_can_be_a_joint_subject(self):
+        self.assertEqual(self._cues("和我们合作的那家公司倒闭了"), [])
+        self.assertEqual(self._cues("我家楼下的店倒闭了"), [])
+        # 顿号是小句边界：『我、我老婆都失业了』的小句里只有『我老婆』，前一个小句是『我』——联合主语
+        self.assertEqual(self._cues("我、我老婆都失业了"), ["失业"])
+
     def test_layoff_and_wage_synonyms_are_cues(self):
         for text, expected in (("公司把我裁了", ["把我裁了"]), ("被辞退了", ["被辞退"]), ("被解雇了", ["被解雇"]),
                                ("下岗了", ["下岗"]), ("拖欠工资三个月", ["拖欠工资"]), ("工资拖欠三个月", ["工资拖欠"]),
@@ -257,7 +337,10 @@ class TestHardTimesFinances(unittest.TestCase):
                      # 限定词在前：『花光了存款』——钱已经没了，不是有结余
                      "花光了存款", "掏空了存款付首付，现在月薪一万", "存款花完了",
                      # 弱限定词后面的『够』被否定：『不多，不够用』
-                     "存款不多，不够用", "有点存款，很快要用完了"):
+                     "存款不多，不够用", "有点存款，很快要用完了",
+                     # 第三轮终审：同义词在后或在前，结果要一样
+                     "存款亏光了", "存款赔光了", "攒的钱亏光了", "存款很少", "存款够呛", "存款不多，怎么够花",
+                     "存款理财亏光了"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "紧张")
 
@@ -268,7 +351,9 @@ class TestHardTimesFinances(unittest.TestCase):
                      "存款不多但够用三年", "存款不多，但都是定期，利息够生活",
                      "存款三万，信用卡花光了", "存款没花完",
                      # 『不多不少』不是见底；同一小句里另起了主语（利息），说的不是存款本身
-                     "存款不多不少刚好够一年", "存款利息花光了"):
+                     "存款不多不少刚好够一年", "存款利息花光了",
+                     # 『很少动』是没怎么动用；近失、问句不是陈述
+                     "存款还有两万", "存款很少动", "差点花光存款", "存款差点花光", "存款花光了吗"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 

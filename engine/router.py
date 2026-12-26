@@ -319,31 +319,43 @@ def _wants_child(before: str) -> bool:
 _CUE_WHOLE_CLAUSE = 400   # 只要一个不换气的长句
 _CUE_RECENT = 12          # 担心 / 传闻只看这么近，再远的与处境词无关
 _CUE_LOOKAFTER = 14       # 处境词之后看这么远（可跨标点）：否认、已翻篇的迹象
+_CUE_PREV_CLAUSE = 30     # 紧邻的前两个小句各看这么长：假设词可以落在那里
 _CUE_NEGATION_NEAR = re.compile(r"[没未不]")              # 最近 4 字内：『不考虑关店』『没说过会裁员』；『没法经营只能关店』里的『没』离得远，不算
 _CUE_NEGATION_ADJACENT = re.compile(r"(别|别再|别去|别想|别提|无|非|非得|非要)$")  # 只认紧邻：『无法经营只能关店』里的『无』不算
+_CUE_NEGATION_IDIOM = re.compile(r"不(愉快|错|好|幸|满|利|安)$")     # 这些『不』是形容词的一部分：『工作不愉快被裁员了』不是否认
 _CUE_REDUP_QUESTION = re.compile(r"(.)不\1")              # 『要不要』『关不关』是两难 / 疑问，不是否认
 _CUE_NEAR_MISS = re.compile(r"(差点|差点儿|险些|几乎|好在|幸亏|幸好|躲过|逃过).{0,2}$")
 _CUE_WORRY = re.compile(r"怕|担心|害怕|担忧|焦虑")
 # 担心成了真：『担心了很久，终于失业了』是现状，『担心真的会裁员』还只是担心
 _CUE_REALIZED = re.compile(r"结果|终于|果然|应验|怕什么来什么|真的(?!会|要|将|可能)")
-_CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假如|倘若|若是|就算|即便|假设|倘使|纵使|设若")
+# 假设词可以落在紧邻的前两个小句里——『如果店里继续亏下去，只能关店了』『万一疫情再反复，订单往下掉，工厂只能倒闭了』；
+# 本小句已经回到现实的除外——『如果不行我就回老家，现在只能关店了』
+_CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假如|倘若|若是|就算|即便|假设|倘使|纵使|设若|真到了")
+_CUE_REALITY = re.compile(r"现在|如今|今年|这次|真的|确实|其实|到底|最终还是|后来|已经|眼下|当下|目前|毕竟")
 # 传闻、媒体：说的是外面的事，不是我身上事
 _CUE_HEARSAY = re.compile(r"听说|据说|传闻|传言|新闻|网上|报道|消息|都说|都在说|都在传|都在转|视频里|群里"
                           r"|电视上说|电视里|报纸上|报上说|抖音上|抖音里|朋友圈|热搜|刷到|帖子里")
 _CUE_HEARSAY_AFTER = re.compile(r"^的?(新闻|消息|报道|传闻|传言)")      # 『裁员新闻』『倒闭的消息』
 _CUE_STATE_CUES = ("撑不住",)           # 『快撑不住了』是正在恶化的现状；『快倒闭了』是还没发生
 # 未然：『公司要裁员』『我快失业了』『老板要给我降薪了』『这样下去会失业』『眼看要关店了』
-_CUE_UNREALIZED = re.compile(r"(准备|计划|打算|即将|将要|将会|可能|也许|说不定|预计|眼看|快要|要(给|把|让|叫)我|要|会|快)$")
-_CUE_INFORMATIONAL = re.compile(r"(想了解|了解|咨询|问问|打听|查|想知道|研究|帮|帮人|给人|替|替人|做|办)(一下|下)?$")
+_CUE_UNREALIZED = re.compile(r"(准备|计划|打算|想要|即将|将要|将会|可能|也许|说不定|预计|眼看|快要|想|要|会|快)"
+                             r"(?:给|把|让|叫|被|是|又|都|也|再|还|我|们|要|快)*$")
+_CUE_OPEN_CHOICE = re.compile(r"(?:会|要|能不能|会不会)[^，。]{0,8}还是$")   # 『老板会给我涨薪还是降薪』——还没定
+_CUE_NOT_AN_ADVERB = re.compile(r"[愉轻明欢爽痛凉]快$")   # 『工作不愉快被裁员了』：这个『快』是形容词的一部分
+_CUE_INFORMATIONAL = re.compile(r"(想了解|了解|咨询|问问|打听|查|想知道|研究|帮|帮人|给人|替|替人|做|办"
+                                 r"|负责|拟定|牵头|参与|组织)(一下|下)?$")
 # 处境词之后：否认可以隔一个标点（『我们公司裁员了但我没事』）；打听、话题性的说法不隔标点
 _CUE_AFTER_DENIAL = re.compile(r"没有我|名单上没|没轮到|轮不到|没我|不是我|不包括我|不包含我|我没事|跟我没关系|了没|了吗|了嘛|了么|就不提|先不提|不提了|先不说")
-_CUE_AFTER_TOPICAL = re.compile(r"^了?(赔偿|补偿|怎么算|政策|标准|职工|人员|员工|职员|工人|一批人|名单|流程|方案|学籍|党籍"
-                                r"|N\+1|潮|率|的事"
-                                r"|(?:保险|金|登记|补贴|救济)(?:的)?(?:怎么|如何|能|可以|申请|领|流程|条件|政策|标准|手续))")
+_CUE_AFTER_TOPICAL = re.compile(
+    r"^了?(赔偿|补偿|怎么算|怎么赔|如何赔|赔多少|能赔|政策|标准|职工|人员|员工|职员|工人|学生|客户|一批人|名单|流程|方案"
+    r"|谈判|面谈|沟通|谈话|学籍|党籍|N\+1|潮|率|的事"
+    r"|(?:救济金|保险|金|登记|补贴|救济)(?:的)?(?:怎么|如何|能|可以|申请|领|流程|条件|政策|标准|手续))")
 # 过去的事：『去年被裁员，三个月后就找到新工作了』。只有过去时间词还不够——
 # 『去年被裁员，至今没找到工作』人还在难处里；要同时出现『已经翻篇』的迹象才不算现状。
-# 『后来』『如今』本身不算迹象：『去年失业了，如今很迷茫』说的还是眼下的难处
+# 『后来』『如今』本身不算迹象：『去年失业了，如今很迷茫』说的还是眼下的难处。
+# 过去时间词加上定语的（『之前失业的时候』『去年倒闭的那家店』）说的是一段往事
 _CUE_PAST = re.compile(r"去年|前年|往年|上一年|早先|以前|之前|从前|曾经|曾|当年|那时候|那会儿|那阵子|上家|前东家|上一家|原先|原来那")
+_CUE_PAST_NOUN = re.compile(r"^(?:的时候|那段|那阵子|那时|那会儿|的日子)|^的(?!我)")
 _CUE_BOUNDED_DURATION = re.compile(r"^(了)?(?:大约|差不多|快|将近|总共|一共)?[一二两三四五六七八九十百\d]+个?(?:月|年|周|星期|天)(?!了)")
 _CUE_RESOLVED_AFTER = re.compile(
     r"已经(?:找到|上岸|入职|再就业|结清|想通|走出来|翻篇|好转|回暖|恢复)|总算"
@@ -354,14 +366,39 @@ _CUE_RESOLVED_PREV = re.compile(r"刚(?:入职|找到|上岗|开张|换)|已经(
 _CUE_STILL_AFTER = re.compile(r"现在还|至今|到现在|一直|仍然|仍旧|还是没|仍未")
 # 人称：小句里离处境词最近的人称词是他称，说的才是别人的事
 _CUE_SELF = re.compile(r"我们|我|本人|自己")
-_CUE_OTHER_PERSON = ("朋友", "闺蜜", "同事", "同学", "哥哥", "姐姐", "弟弟", "妹妹", "老公", "老婆",
-                     "爱人", "先生", "太太", "爸爸", "妈妈", "我爸", "我妈", "儿子", "女儿", "孩子",
-                     "家人", "邻居", "隔壁", "他们", "她们", "别人", "人家", "亲戚", "室友", "领导",
-                     "老板", "他", "她", "你", "您", "你们")
+_CUE_OTHER_PERSON = (
+    # 平辈、同伴
+    "朋友", "闺蜜", "同事", "同学", "战友", "发小", "室友", "邻居", "隔壁", "亲戚", "人家", "别人", "对方",
+    # 伴侣
+    "老公", "老婆", "爱人", "先生", "太太", "丈夫", "妻子", "媳妇", "老伴", "伴侣", "恋人", "男友", "女友",
+    "男朋友", "女朋友", "对象", "未婚妻", "未婚夫",
+    # 长辈、晚辈
+    "爸爸", "妈妈", "父亲", "母亲", "爸妈", "父母", "儿子", "女儿", "孩子", "小孩", "孙子", "孙女", "侄子",
+    "侄女", "外甥", "儿媳", "女婿", "爷爷", "奶奶", "姥爷", "姥姥", "外公", "外婆", "公公", "婆婆", "岳父",
+    "岳母", "丈母娘", "老丈人", "叔叔", "阿姨", "姑姑", "舅舅", "姨妈", "婶婶", "伯伯",
+    # 兄弟姐妹及其配偶
+    "哥哥", "姐姐", "弟弟", "妹妹", "兄弟", "姐妹", "表哥", "表弟", "表姐", "表妹", "堂哥", "堂弟", "堂姐",
+    "堂妹", "嫂子", "姐夫", "妹夫",
+    # 口语的短称
+    "我爸", "我妈", "我哥", "我姐", "我弟", "我妹", "我叔", "我舅", "我姨", "我姑", "我姥", "我爷", "我奶",
+    # 职场上的他称与代词
+    "领导", "老板", "他们", "她们", "他", "她", "你", "您", "你们",
+)
 _CUE_OTHER = re.compile("|".join(map(re.escape, sorted(_CUE_OTHER_PERSON, key=len, reverse=True))))
-_CUE_JOINT_SUBJECT = re.compile(r"^我(?:们)?(?:和|跟|与|还有|、)")   # 『我和同事一起被裁员了』
+_CUE_JOINT_SUBJECT = re.compile(r"^我(?:们)?(?:和|跟|与|还有)")   # 『我和同事一起被裁员了』
+_CUE_JOINT_LIST = ("我", "我们", "我俩", "我们俩", "本人", "我自己")   # 『我、我老婆都失业了』——顿号是小句边界，前一个小句只有『我』
+# 别人的店 / 公司：『我家楼下的店倒闭了』『和我们合作的那家公司倒闭了』
+_CUE_OTHER_PLACE = re.compile(r"(?:楼下|楼上|对面|旁边|附近|小区|村里|街上|路口|合作|房东|邻居)"
+                              r"(?:的)?(?:那|这)?(?:家|间|个)?(?:店|公司|厂|工厂|企业|铺子|小店)$")
 _CUE_SELF_OBJECT = re.compile(r"(?:把|让|叫|给)我$")                   # 『老板把我裁了』——宾语是我
-_CUE_WAGE_CUES = ("欠薪", "拖欠工资", "工资拖欠", "发不出工资", "工资发不出")   # 他称词多半是欠钱的一方
+# 『老板辞退了我』：动词后的『了我』，后面接的是句读或承接词；『辞退了我弟』不是我
+_CUE_ME_AFTER = re.compile(r"^(了|掉了)我(?:们)?(?:$|[，。！？；、,.!?;:…—]|以后|之后|才|就|也|都|还|现在|到|连|的时候|这事|这件事)")
+# 『领导劝退我』『老板辞退我』：动词后直接带『我』就收尾——只在小句里没有『别人被…』的时候才算
+_CUE_ME_BARE_AFTER = re.compile(r"^我(?:们)?(?:$|[，。！？；、,.!?;:…—])")
+_CUE_WAGE_CUES = ("欠薪", "拖欠工资", "工资拖欠", "发不出工资", "工资发不出",
+                  "欠工资", "没发工资", "不发工资", "工资没发")
+_CUE_WAGE_AGENT = ("老板", "领导")   # 欠薪类线索里的他称词，只有是欠钱的一方时（『老板欠薪三个月』）才算我的事；
+                                      # 『表哥没发工资』『朋友被欠薪』是别人的事
 # 『被优化了』既可以是裁员的委婉语，也可以是流程 / 代码 / 简历真的被改好了——宾语不是人就不算处境
 _CUE_NOT_A_PERSON = ("流程", "代码", "系统", "方案", "结构", "算法", "模型", "页面", "性能",
                      "链路", "步骤", "路径", "逻辑", "配置", "架构", "接口", "简历", "话术",
@@ -379,15 +416,18 @@ def _has_person_marker(clause: str) -> bool:
     return bool(_CUE_SELF.search(clause) or _CUE_OTHER.search(clause))
 
 
-def _cue_is_about_someone_else(clause: str, cue: str, after: str) -> bool:
+def _cue_is_about_someone_else(clause: str, cue: str, after: str, prev_clause: str) -> bool:
     """处境词所在的小句，说的是不是别人的事。
 
     看小句里离处境词最近的人称词：是他称才算别人的事——『我朋友被裁员了』是朋友的事，
     『连我妈都知道我被裁员了』是我的事。他称词在句子里、受事却是我 的几种句式不算：
     把字句（『老板把我裁了』）、省略受事的被字句（『被老板辞退了』『结果被老板裁员了』）、
-    动词后带『了我』（『老板辞退了我』）、联合主语（『我和同事一起被裁员了』）；
-    欠薪类线索里他称词多半是欠钱的一方（『老板欠薪三个月』），只有『朋友被欠薪』才是别人的事。
+    动词后带『了我』（『老板辞退了我』）、联合主语（『我和同事一起被裁员了』『我、我老婆都失业了』）；
+    欠薪类线索里他称词是老板 / 领导时读作欠钱的一方（『老板欠薪三个月』），『表哥没发工资』『朋友被欠薪』是别人的事。
     """
+    place = _CUE_OTHER_PLACE.search(clause)
+    if place and "被" not in clause[:place.start()] and not _CUE_SELF.search(clause, place.start()):
+        return True
     last = None  # (结束位置, 是否他称)——结束位置相同取他称：『我爸』里的『我』不是自称
     for pattern, is_other in ((_CUE_SELF, False), (_CUE_OTHER, True)):
         for m in pattern.finditer(clause):
@@ -395,24 +435,28 @@ def _cue_is_about_someone_else(clause: str, cue: str, after: str) -> bool:
                 last = (m.end(), is_other)
     if last is None or not last[1]:
         return False
-    if (cue.startswith("把我") or _CUE_JOINT_SUBJECT.match(clause) or _CUE_SELF_OBJECT.search(clause)
-            or re.match(r"^(了|掉了)我", after)):
+    passive_patient_other = "被" in clause and _has_person_marker(clause.split("被")[0])
+    me_after = (_CUE_ME_AFTER.match(after)
+                or (not passive_patient_other and _CUE_ME_BARE_AFTER.match(after)))
+    if (cue.startswith("把我") or _CUE_JOINT_SUBJECT.match(clause) or prev_clause in _CUE_JOINT_LIST
+            or _CUE_SELF_OBJECT.search(clause)
+            or (not cue.startswith("被") and me_after)):   # 『同事被裁了｜我怕下一个是我』不是我
         return False
-    if "被" in clause and not _has_person_marker(clause.split("被")[0]):
+    if "被" in clause and not passive_patient_other:
         return False
     if cue in _CUE_WAGE_CUES:
-        return bool(re.search(r"(被|的)$", clause))
+        return not clause.endswith(_CUE_WAGE_AGENT)
     return True
 
 
-def _cue_is_over(text: str, cue: str, idx: int, before: str, after: str) -> bool:
-    """处境词说的是一段已经翻篇的往事吗（『去年失业过一次，后来上岸了』）。"""
+def _cue_is_over(text: str, cue: str, idx: int, before: str, after: str, prev_clause: str) -> bool:
+    """处境词说的是一段已经翻篇的往事吗（『去年失业过一次，后来上岸了』『之前失业的时候』）。"""
     if after.startswith("过") and not after.startswith("过了") and not _CUE_STILL_AFTER.search(after):
         return True
     if not _CUE_PAST.search(before) or _CUE_STILL_AFTER.search(after):
         return False
-    clause_start = idx - len(_clause_prefix(text, idx, _CUE_WHOLE_CLAUSE))
-    prev_clause = _clause_prefix(text, clause_start - 1, 12) if clause_start >= 1 else ""
+    if _CUE_PAST_NOUN.match(after):
+        return True
     return bool(after.startswith("过")
                 or _CUE_BOUNDED_DURATION.match(_clause_suffix(text, idx + len(cue), 12))
                 or _CUE_RESOLVED_AFTER.search(after) or _CUE_RESOLVED_PREV.search(prev_clause))
@@ -421,14 +465,19 @@ def _cue_is_over(text: str, cue: str, idx: int, before: str, after: str) -> bool
 def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     """处境词在这里说的是当事人自己的现状吗。
 
-    不算的情形：否认 / 打消（前后都查）、担心、假设、传闻、近失（差点）、他人、已翻篇的往事、未然、打听，
-    以及宾语不是人的『被优化』。两难（『要不要关店』『关不关店』）与被动处境（『不得不关店』）照常算现状。
+    不算的情形：否认 / 打消（前后都查）、担心、假设（含紧邻前两个小句里的假设词）、传闻、近失（差点）、
+    他人、已翻篇的往事、未然、打听，以及宾语不是人的『被优化』。
+    两难（『要不要关店』『关不关店』）与被动处境（『不得不关店』）照常算现状。
     """
     clause = _clause_prefix(text, idx, _CUE_WHOLE_CLAUSE)
     before = clause.rstrip("被了")
     recent = before[-_CUE_RECENT:]
     cue_end = idx + len(cue)
     after = text[cue_end: cue_end + _CUE_LOOKAFTER]
+    clause_start = idx - len(clause)
+    prev1 = _clause_prefix(text, clause_start - 1, _CUE_PREV_CLAUSE) if clause_start >= 1 else ""
+    pos = clause_start - 1 - len(prev1) - 1
+    prev2 = _clause_prefix(text, pos, _CUE_PREV_CLAUSE) if pos >= 0 else ""
 
     if cue.startswith("被优化") and before.endswith(_CUE_NOT_A_PERSON):
         return False
@@ -443,20 +492,23 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     # 否认。『找不到工作』本身就是否定式的现状，前面的『一直没』不是对它的否认
     if cue != "找不到工作":
         tail = _CUE_REDUP_QUESTION.sub("", before[-4:].replace("不得不", ""))
-        if _CUE_NEGATION_NEAR.search(tail) or _CUE_NEGATION_ADJACENT.search(before):
+        if (_CUE_NEGATION_NEAR.search(tail) and not _CUE_NEGATION_IDIOM.search(before)) or _CUE_NEGATION_ADJACENT.search(before):
             return False
     if _CUE_NEAR_MISS.search(before[-5:]):
         return False
     if _CUE_WORRY.search(recent) and not _CUE_REALIZED.search(recent):
         return False
-    if (_CUE_HYPOTHETICAL.search(before) or _CUE_HEARSAY.search(recent)
-            or (clause.startswith("真到了") and after.startswith("那天"))):   # 『真到了关店那天再说』
+    hypothetical = _CUE_HYPOTHETICAL.search(clause) or (
+        not _CUE_REALITY.search(clause) and _CUE_HYPOTHETICAL.search(prev2 + " " + prev1))
+    if hypothetical or _CUE_HEARSAY.search(recent):
         return False
-    if _cue_is_over(text, cue, idx, before, after):
+    if _cue_is_over(text, cue, idx, before, after, prev1):
         return False
-    if _cue_is_about_someone_else(clause.rstrip("了"), cue, after):
+    if _cue_is_about_someone_else(clause.rstrip("了"), cue, after, prev1):
         return False
-    if (cue not in _CUE_STATE_CUES and _CUE_UNREALIZED.search(before)) or _CUE_INFORMATIONAL.search(before):
+    not_yet = _CUE_OPEN_CHOICE.search(before) or (
+        cue not in _CUE_STATE_CUES and _CUE_UNREALIZED.search(before) and not _CUE_NOT_AN_ADVERB.search(before))
+    if not_yet or _CUE_INFORMATIONAL.search(before):
         return False
     return True
 
@@ -481,7 +533,11 @@ _CUE_SCORING_BRIDGE = {"拖欠工资": "欠薪", "工资拖欠": "欠薪", "发�
                        "被解雇": "裁员", "解雇": "裁员", "被开除": "裁员", "开除": "裁员", "把我辞退了": "裁员",
                        "把我开除了": "裁员", "把我优化掉": "裁员", "下岗": "失业", "空窗期": "失业",
                        "倒闭": "关店", "生意惨淡": "生意难做", "没订单": "生意难做", "没有订单": "生意难做",
-                       "经济寒冬": "寒冬", "行业寒冬": "寒冬", "寒冬期": "寒冬"}
+                       "经济寒冬": "寒冬", "行业寒冬": "寒冬", "寒冬期": "寒冬",
+                       "丢了工作": "失业", "没了工作": "失业", "工作没了": "失业", "劝退": "裁员",
+                       "逼我辞职": "裁员", "逼着辞职": "裁员", "逼人辞职": "裁员", "被迫辞职": "裁员", "变相裁员": "裁员",
+                       "要求主动辞职": "裁员", "让我主动辞职": "裁员", "被要求辞职": "裁员",
+                       "欠工资": "欠薪", "没发工资": "欠薪", "不发工资": "欠薪", "工资没发": "欠薪"}
 
 
 def _hard_times_scoring_pairs(situation: str) -> list:
@@ -490,23 +546,51 @@ def _hard_times_scoring_pairs(situation: str) -> list:
         [(cue, word) for cue, word in _CUE_SCORING_BRIDGE.items() if cue in situation]
 
 
-# 财务流失限定：『存款快见底』『存款不多』『钱快花光了』——有是有一点，但正在见底，不是『有结余』。
-# 先看关键词之后同小句的文字（遇标点即停，最多 12 字）；小句里没有，
+# 财务流失限定：『存款快见底』『存款不多』『钱快花光了』『存款亏光了』——有是有一点，但正在见底，
+# 不是『有结余』。先看关键词之后同小句的文字（遇标点即停，最多 12 字）；小句里没有，
 # 再看紧接的下一小句是不是直接接着说钱的状态（『有点存款，快花光了』）——
 # 下一小句另起了主语（『存款三万，信用卡花光了』）就不算。
 # 限定词在关键词前面的也算（『花光了存款』『掏空了存款付首付』）：钱已经没了。
+# 同一个词在前在后要一个结果：『赔光了存款』与『存款赔光了』都是紧张。
 _FINANCE_TIGHT_AFTER = ("快见底", "见底", "不多", "不多了", "快没了", "没了", "花光", "用光", "花完", "用完",
-                        "所剩无几", "掏空", "告急", "只剩", "一点点", "勉强", "快用完")
+                        "所剩无几", "掏空", "告急", "只剩", "一点点", "勉强", "快用完",
+                        "亏光", "赔光", "败光", "输光", "很少了", "够呛")
 _FINANCE_TIGHT_BEFORE = ("花光", "用光", "花完", "用完", "掏空", "赔光", "亏光", "败光", "输光")
+_FINANCE_TIGHT_OWN_SUBJECT = ("利息", "收益", "分红")   # 『存款利息花光了』——花光的是利息
 _FINANCE_TIGHT_WINDOW = 12
 _FINANCE_TIGHT_STRONG = ("只剩", "告急", "勉强")            # 这几个不被后面的缓和说法抵消
-# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没』不算（『不多，不够用』），『够呛』也不算
+# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没』不算（『不多，不够用』），『够呛』不算，
+# 反问也不算（『不多，怎么够花』）
 _FINANCE_TIGHT_RELIEF = re.compile(r"(?<![不没])够(?!呛)")
+_FINANCE_NO_RELIEF = re.compile(r"(怎么|哪|咋|凭什么|拿什么)$")
 _FINANCE_OTHER_SUBJECT = ("信用卡", "房贷", "车贷", "工资", "奖金", "花呗", "网贷", "外债", "借款", "利息", "理财")
+_FINANCE_QUESTION_AFTER = re.compile(r"^(了吗|了没|了没有|了么|了嘛)")   # 『存款花光了吗』是问句，不是陈述
 
 
 def _negated_at(text: str, pos: int) -> bool:
     return pos > 0 and text[pos - 1] in "没不未"
+
+
+def _tight_hits(clause_text: str) -> list:
+    """clause_text 里『正在见底』的说法。被否定的（没花完）、近失的（差点花光）、问句里的（花光了吗）都不算。"""
+    hits = []
+    for t in _FINANCE_TIGHT_AFTER:
+        for m in re.finditer(re.escape(t), clause_text):
+            if (_negated_at(clause_text, m.start())
+                    or _CUE_NEAR_MISS.search(clause_text[max(0, m.start() - 6): m.start()])
+                    or _FINANCE_QUESTION_AFTER.match(clause_text[m.end():])):
+                continue
+            hits.append(t)
+    if clause_text.endswith("很少"):        # 『存款很少』；『存款很少动』说的是没怎么动用
+        hits.append("很少")
+    return hits
+
+
+def _has_relief(span: str) -> bool:
+    for m in _FINANCE_TIGHT_RELIEF.finditer(span):
+        if not _FINANCE_NO_RELIEF.search(span[:m.start()]):
+            return True
+    return False
 
 
 def _finance_is_tight(text: str, idx: int, kw: str) -> bool:
@@ -517,28 +601,24 @@ def _finance_is_tight(text: str, idx: int, kw: str) -> bool:
     before = _clause_prefix(text, idx, 6)
     for t in _FINANCE_TIGHT_BEFORE:
         p = before.find(t)
-        if p >= 0 and not _negated_at(before, p):
+        if p >= 0 and not _negated_at(before, p) and not _CUE_NEAR_MISS.search(before[max(0, p - 6): p]):
             return True
     # 限定词在后面，同一小句里；限定词之前另起了主语（『存款利息花光了』——花光的是利息）的不算
-    hits = []
-    for t in _FINANCE_TIGHT_AFTER:
-        p = own_clause.find(t)
-        if p >= 0 and not _negated_at(own_clause, p) and not any(s in own_clause[:p] for s in _FINANCE_OTHER_SUBJECT):
-            hits.append(t)
+    hits = [t for t in _tight_hits(own_clause)
+            if not any(s in own_clause[:own_clause.find(t)] for s in _FINANCE_TIGHT_OWN_SUBJECT)]
     nxt = after + len(own_clause)
     while nxt < len(text) and _CLAUSE_BREAK_RE.fullmatch(text[nxt]):
         nxt += 1
     if not hits:
         next_clause = _clause_suffix(text, nxt, 12)
         if next_clause and not any(s in next_clause[:3] for s in _FINANCE_OTHER_SUBJECT):
-            hits = [t for t in _FINANCE_TIGHT_AFTER
-                    if t in next_clause and not _negated_at(next_clause, next_clause.find(t))]
+            hits = _tight_hits(next_clause)
     if not hits:
         return False
     if any(t in hits for t in _FINANCE_TIGHT_STRONG):
         return True
     # 缓和说法可以在同小句里，也可以在紧接的下一小句：『存款不多但够用三年』『存款不多，但利息够生活』
-    return not _FINANCE_TIGHT_RELIEF.search(text[after: nxt + 12])
+    return not _has_relief(text[after: nxt + 12])
 
 
 # Industry keyword -> cluster mapping

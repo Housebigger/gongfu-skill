@@ -304,6 +304,82 @@ class TestHardTimesRouting(unittest.TestCase):
         # 顿号是小句边界：『我、我老婆都失业了』的小句里只有『我老婆』，前一个小句是『我』——联合主语
         self.assertEqual(self._cues("我、我老婆都失业了"), ["失业"])
 
+    # ── 第四轮终审（NOT_READY）用来攻破守卫的句子 ────────────────────────────
+
+    def test_patient_named_after_the_cue_is_judged_too(self):
+        # 『被裁员的是我朋友』：受事写在处境词后面，人称判断不能只看前面
+        for text in ("被裁员的是我朋友", "失业的是我哥", "降薪的是我老婆", "这次被裁员的是我朋友", "被欠薪的是我哥",
+                     "倒闭的是供应商", "辞退的是老张", "关店的是我合伙人", "失业了，说的是我哥", "被裁员的是运营部"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：后面点明的是我
+        for text, expected in (("被裁员的是我", ["被裁员"]), ("失业的是我", ["失业"]), ("被欠薪的是我们", ["欠薪"]),
+                               ("被裁员的是我和我哥", ["被裁员"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_kin_partner_and_relation_words_cover_whole_classes(self):
+        for text in ("家人失业了", "家人被欠薪三个月", "亲人失业了", "家里人降薪了", "前夫失业了", "前妻降薪了", "前任失业了",
+                     "老爸欠薪", "老妈被裁员了", "咱爸失业了", "继父失业了", "继母降薪了", "小舅子失业了", "大姑姐降薪了",
+                     "亲家母降薪了", "舅妈失业了", "姑父失业了", "姨父失业了", "表嫂失业了", "堂嫂降薪了", "弟妹失业了",
+                     "外孙失业了", "合伙人关店了", "上司降薪了", "下属被裁了", "班主任失业了", "师傅被辞退了", "徒弟失业了",
+                     "甲方倒闭了", "客户失业了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        # 孪生句：这些词也可以是说话人对自己的描述——『我是合伙人』『刚当了爸爸』里的他称词不算他称
+        for text, expected in (("我是合伙人，公司倒闭了", ["倒闭"]), ("刚当了爸爸就被裁员了", ["被裁员"]),
+                               ("我是老师，失业了", ["失业"]), ("我是做阿姨的，失业了", ["失业"]),
+                               ("我是学生，找不到工作", ["找不到工作"]), ("我是下属，被降薪了", ["降薪"]),
+                               ("我当徒弟的时候就被欠薪", ["欠薪"]), ("我是给老板开车的，被裁员了", ["被裁员"]),
+                               ("我是朋友介绍进来的，后来公司倒闭了", ["倒闭"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        # 替别人打听的不算自我描述
+        for text in ("我是替朋友问的，失业了怎么赔", "我是帮朋友咨询的，失业了怎么办"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_wage_agent_is_recognised_across_a_time_word(self):
+        for text, expected in (("老板三个月没发工资", ["没发工资"]), ("领导三个月没发工资", ["没发工资"]),
+                               ("老板两个月拖欠工资", ["拖欠工资"]), ("老板一直欠薪", ["欠薪"]), ("老板又欠薪了", ["欠薪"]),
+                               ("领导拖着不发工资", ["不发工资"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("表哥三个月没发工资", "老爸欠薪"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_hypothesis_lookback_yields_to_a_clause_that_reports_a_result(self):
+        # 『如果当初没听他的，就只能靠这份工作，结果还是被裁员了』——假设开头，结尾成真
+        self.assertEqual(self._cues("如果当初没听他的，就只能靠这份工作，结果还是被裁员了"), ["被裁员"])
+        self.assertEqual(self._cues("要是早两年就好了，终于还是失业了"), ["失业"])
+
+    def test_new_cues_do_not_swallow_a_noun(self):
+        for text in ("丢了工作证", "工作没了着落", "变相逼人辞职的套路"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        self.assertEqual(self._cues("丢了工作半年了"), ["丢了工作"])
+
+    def test_object_me_then_subject_me_run_on(self):
+        # 『老板辞退我｜我认了』：宾语是我，紧接着的『我』是下一小句的主语
+        for text, expected in (("老板辞退我我认了", ["辞退"]), ("领导劝退我我也认了", ["劝退"]), ("公司开除我我没办法", ["开除"]),
+                               ("老板裁了我", ["裁了我"]), ("公司要求我们主动辞职", ["要求我们主动辞职"]),
+                               ("老板拖欠我们工资", ["拖欠我们工资"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+        for text in ("领导劝退我朋友", "同事被劝退我睡不着"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_past_modifier_that_names_me_stays_current(self):
+        self.assertEqual(self._cues("去年被裁的那批人里就有我"), ["被裁"])
+
+    def test_dissuasion_with_a_softener_is_still_a_dissuasion(self):
+        self.assertEqual(self._cues("别老想着关店"), [])
+
+    def test_all_but_gone_is_strong_enough_to_survive_a_relief(self):
+        self.assertEqual(routed("不知道该怎么办，存款所剩无几，够撑俩月")["extracted_info"]["finances"], "紧张")
+
     def test_layoff_and_wage_synonyms_are_cues(self):
         for text, expected in (("公司把我裁了", ["把我裁了"]), ("被辞退了", ["被辞退"]), ("被解雇了", ["被解雇"]),
                                ("下岗了", ["下岗"]), ("拖欠工资三个月", ["拖欠工资"]), ("工资拖欠三个月", ["工资拖欠"]),

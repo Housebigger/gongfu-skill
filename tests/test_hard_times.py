@@ -63,34 +63,79 @@ class TestHardTimesRouting(unittest.TestCase):
     def test_plain_sentence_carries_no_cue(self):
         self.assertEqual(cues_of(PLAIN), [])
 
-    def test_denial_worry_and_hypothesis_are_not_a_current_situation(self):
-        # 处境词出现在否认 / 担心 / 假设里时，不是当事人的现状——不能替用户说一句他没说的话。
-        # 直接测线索函数：没有线索的短句照旧走 need_more_info，那是原有行为
-        for text, expected in (
-            ("我没有被裁员，只是降薪了", ["降薪"]),
-            ("不是被裁员，是合同到期了", []),
-            ("我们公司说了不会裁员", []),
-            ("我很怕被裁员，最近睡不好", []),
-            ("如果失业了怎么办", []),
-            ("万一以后关店了，孩子学费怎么办", []),
-            ("会不会被裁员，谁也说不准", []),
-        ):
+    # ── 处境词的「现状」守卫 ────────────────────────────────────────────────
+    # 原则：处境词只在说的是当事人自己的现状时才算数；宁可不记，不捏造。
+    # 下面的句子大多是独立终审第一轮用来攻破守卫的（NOT_READY），每一条都钉在这里。
+    # 直接测线索函数——没有线索的短句照旧走 need_more_info，那是原有行为。
+
+    def _cues(self, text: str) -> list:
+        return router._hard_times_cues(text)
+
+    def test_denial_before_or_after_the_cue_is_not_current(self):
+        for text in ("不是被裁员，是合同到期了", "我们公司说了不会裁员", "裁员名单上没有我", "裁员没轮到我",
+                     "我们公司裁员了但我没事", "不考虑关店", "没想过关店", "不打算关店", "不要关店，再撑撑",
+                     "被辞退了没", "我可能要被裁员", "听说公司要裁员"):
             with self.subTest(text=text):
-                self.assertEqual(router._hard_times_cues(text), expected)
+                self.assertEqual(self._cues(text), [])
 
-    def test_dilemma_and_forced_choice_are_current(self):
-        # 『要不要关店』是两难，『不得不关店』是被动的处境，『无法经营只能关店』里的『无』离得远——都算现状
-        self.assertEqual(router._hard_times_cues("纠结要不要关店回老家"), ["关店"])
-        self.assertEqual(router._hard_times_cues("房租太高了，不得不关店"), ["关店"])
-        self.assertEqual(router._hard_times_cues("实在无法经营了，只能关店"), ["关店"])
+    def test_worry_hearsay_and_hypothesis_are_not_current(self):
+        # 假设词、担心词、传闻词可以离处境词很远：『如果店里继续亏下去只能关店了』
+        for text in ("我很怕被裁员，最近睡不好", "就怕公司倒闭", "怕哪天失业", "担心哪天被裁员",
+                     "如果失业了怎么办", "万一以后关店了，孩子学费怎么办", "万一还不上钱只能关店了怎么办",
+                     "如果店里继续亏下去只能关店了", "如果有一天我被裁员了", "会不会被裁员，谁也说不准",
+                     "新闻里都在说裁员潮", "我现在每天提心吊胆，就怕失业"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
 
-    def test_optimizing_a_process_is_not_a_layoff(self):
-        self.assertEqual(router._hard_times_cues("今年公司的流程被优化了两次"), [])
-        self.assertEqual(router._hard_times_cues("我被优化了，N+1"), ["被优化了"])
+    def test_someone_else_or_a_topic_is_not_current(self):
+        for text in ("朋友被裁员了，我怎么安慰他", "我是做招聘的，帮公司做裁员沟通", "闺蜜降薪了", "哥哥失业在家",
+                     "隔壁店倒闭了", "他被优化掉了", "我想了解裁员赔偿怎么算", "下岗职工再就业有什么政策",
+                     "裁员的事就不提了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
 
-    def test_denial_still_leaves_a_real_cue_in_a_routed_sentence(self):
-        # 走完整路由：否认了被裁、只承认降薪的人，画像里只能出现降薪
+    def test_near_miss_is_not_current(self):
+        for text in ("差点被裁", "差点就关店了", "差点失业", "幸亏没被裁员"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+
+    def test_denial_only_keeps_the_real_cue(self):
+        self.assertEqual(self._cues("我没有被裁员，只是降薪了"), ["降薪"])
+        # 走完整路由：画像里只能出现降薪
         self.assertIn("处境：降薪", consult("我没有被裁员，只是降薪了，很迷茫")["user_profile"])
+
+    def test_dilemma_forced_choice_and_distant_negation_are_current(self):
+        # 『要不要关店』是两难，『不得不关店』是被动的处境；
+        # 『实在无法经营了，只能关店』『没法经营只能关店了』里的否定字离『关店』远，与它无关
+        for text in ("纠结要不要关店回老家", "房租太高了，不得不关店", "实在无法经营了，只能关店", "没法经营只能关店了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), ["关店"])
+
+    def test_own_situation_is_current_even_next_to_a_negation_shaped_word(self):
+        self.assertEqual(self._cues("我被公司裁员了"), ["裁员"])
+        self.assertEqual(self._cues("同事被裁员了，我也被裁了"), ["被裁"])
+        self.assertEqual(self._cues("被裁员了，赔偿怎么算"), ["被裁员"])
+        self.assertEqual(self._cues("我们都被裁员了"), ["被裁员"])
+        self.assertEqual(self._cues("降薪不到一成"), ["降薪"])
+        self.assertEqual(self._cues("失业半年了，一直没找到工作"), ["失业", "没找到工作"])
+
+    def test_each_occurrence_is_judged_on_its_own(self):
+        # 前一处是当年的设想，后一处是今天的现实
+        self.assertEqual(self._cues("以前想过如果有一天失业了就回老家，现在真的失业了"), ["失业"])
+        self.assertEqual(self._cues("公司倒闭了我失业了"), ["失业", "倒闭"])
+
+    def test_layoff_and_wage_synonyms_are_cues(self):
+        for text, expected in (("公司把我裁了", ["把我裁了"]), ("被辞退了", ["被辞退"]), ("被解雇了", ["被解雇"]),
+                               ("下岗了", ["下岗"]), ("拖欠工资三个月", ["拖欠工资"]), ("工资拖欠三个月", ["工资拖欠"]),
+                               ("发不出工资", ["发不出工资"]), ("上周被优化，赔偿没谈好", ["被优化"])):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), expected)
+
+    def test_optimizing_a_non_person_is_not_a_layoff(self):
+        for text in ("今年公司的流程被优化了两次", "简历被优化了", "提示词被优化了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._cues(text), [])
+        self.assertEqual(self._cues("我被优化了，N+1"), ["被优化了"])
 
     def test_crisis_still_comes_first(self):
         result = triage("我被裁员了，想自杀")
@@ -107,13 +152,17 @@ class TestHardTimesFinances(unittest.TestCase):
 
     def test_draining_savings_read_as_tight(self):
         for text in ("存款快见底", "存款不多，要省着点花", "有点存款，快花光了",
-                     "每月结余不多", "攒的钱快没了", "存款所剩无几"):
+                     "每月结余不多", "攒的钱快没了", "存款所剩无几",
+                     "存款告急", "存款只剩下一点点", "存款只剩一点", "结余勉强够用"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "紧张")
 
     def test_real_savings_still_read_as_solvent(self):
-        # 孪生句：同样出现『存款 / 结余 / 攒』，但后面没有见底的限定词
-        for text in ("有存款，够用两年", "这些年攒了点钱", "存款有二十万", "每月有结余"):
+        # 孪生句：同样出现『存款 / 结余 / 攒』，但后面没有见底的限定词；
+        # 或者限定词说的是别的东西（信用卡），或者紧跟着缓和的说法（够用三年）
+        for text in ("有存款，够用两年", "这些年攒了点钱", "存款有二十万", "每月有结余", "还有点存款",
+                     "存款不多但够用三年", "存款不多，但都是定期，利息够生活",
+                     "存款三万，信用卡花光了", "存款没花完"):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 
@@ -161,7 +210,11 @@ class TestHardTimesToolkit(unittest.TestCase):
     def test_analyze_injects_toolkit_when_cued(self):
         d = consult(CLOSE_SHOP, "analyze")
         self.assertIn("hard_times", d["knowledge_context"])
-        self.assertIn("先接住处境", d["execution_guide"])
+        guide = d["execution_guide"]
+        self.assertIn("先接住处境", guide)
+        # 接住处境这一步要把卡片里的五条诚实边界都点到（含欠薪 / 劳动纠纷找法律援助那条）
+        for must in ("类比", "时间表", "局势", "荐股", "法律援助"):
+            self.assertIn(must, guide.split("\n")[0], must)
 
     def test_analyze_without_cue_has_no_toolkit(self):
         d = consult(PLAIN, "analyze")

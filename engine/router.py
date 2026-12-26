@@ -312,27 +312,73 @@ def _wants_child(before: str) -> bool:
             or before.endswith("生") or "生个" in before)
 
 
-# 处境词紧挨着的这些说法，说明它不是当事人的现状：否认（没 / 不是 / 不会）、担心（怕 / 担心 / 不想）——
-# 『我没有被裁员，只是降薪了』只记降薪。单字否定只认紧邻：『无法经营只能关店』里的『无』与『关店』无关。
-_CUE_NOT_CURRENT_ADJACENT = re.compile(
-    r"(没|没有|未|别|无|不会|不是|并非|不算|不可能|不想|不愿|怕|害怕|担心)$")
-# 同一小句里出现这些假设词，后面的处境词是在设想而不是陈述：『如果以后被裁员了怎么办』
-_CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假如")
-# 『被优化了』既可以是裁员的委婉语，也可以是流程 / 代码真的被改好了——宾语不是人就不算处境
+# ── 处境词的「现状」守卫 ──────────────────────────────────────────────────────
+# 处境词只在说的是当事人自己的现状时才算数。下面每一张表都是一种「不算」的情形；
+# 一律从严（宁可不记，不捏造），每张表在 tests/test_hard_times.py 里都配了真信号孪生句。
+# 向前只看处境词所在的那个小句（_clause_prefix 遇标点即截断），被动标记『被』『了』透明。
+_CUE_LOOKBACK = 30   # 假设词可以离得很远：『如果店里继续亏下去只能关店了』
+_CUE_RECENT = 12     # 担心 / 传闻只看这么近，再远的与处境词无关
+_CUE_NEGATION_NEAR = re.compile(r"[没未不]")              # 最近 4 字内：『不考虑关店』『没说过会裁员』；『没法经营只能关店』里的『没』离得远，不算
+_CUE_NEGATION_ADJACENT = re.compile(r"(别|别再|别去|别想|别提|无|非|非得|非要)$")  # 只认紧邻：『无法经营只能关店』里的『无』不算
+_CUE_REDUP_QUESTION = re.compile(r"(.)不\1")              # 『要不要』『能不能』是两难 / 疑问，不是否认
+_CUE_NEAR_MISS = re.compile(r"(差点|差点儿|险些|几乎|好在|幸亏|幸好|躲过|逃过).{0,2}$")
+_CUE_WORRY = re.compile(r"怕|担心|害怕|担忧|焦虑")
+_CUE_HYPOTHETICAL = re.compile(r"如果|要是|万一|一旦|即使|哪怕|假如|倘若|若是")
+_CUE_HEARSAY = re.compile(r"听说|据说|传闻|传言|新闻|网上|报道|消息|都说|都在说|视频里|群里")
+_CUE_OTHER_PLAN = re.compile(r"(准备|计划|打算|即将|将要|将会|可能|也许|说不定|预计|要)$")  # 未然：『公司要裁员』
+_CUE_INFORMATIONAL = re.compile(r"(想了解|了解|咨询|问问|打听|查|想知道|研究|帮|帮人|给人|替|替人|做|办)(一下|下)?$")
+_CUE_THIRD_PERSON = ("朋友", "闺蜜", "同事", "同学", "哥哥", "姐姐", "弟弟", "妹妹", "老公", "老婆",
+                     "爱人", "先生", "太太", "爸爸", "妈妈", "我爸", "我妈", "儿子", "女儿", "孩子",
+                     "家人", "邻居", "隔壁", "他们", "她们", "别人", "人家", "亲戚", "室友", "领导",
+                     "老板", "他", "她")
+_CUE_FIRST_PERSON_PASSIVE = re.compile(r"我(是|让|叫|给)?被")  # 『我被公司裁员了』——宾语是我，不算他人
+# 处境词之后：否认可以隔一个标点（『我们公司裁员了但我没事』）；打听、话题性的说法不隔标点
+_CUE_AFTER_DENIAL = re.compile(r"没有我|名单上没|没轮到|轮不到|没我|不是我|不包括我|不包含我|我没事|跟我没关系|了没|了吗|了嘛|了么|就不提|先不提|不提了|先不说")
+_CUE_AFTER_TOPICAL = re.compile(r"^(赔偿|补偿|怎么算|怎么领|政策|标准|职工|人员|N\+1|潮|的事)")
+# 『被优化了』既可以是裁员的委婉语，也可以是流程 / 代码 / 简历真的被改好了——宾语不是人就不算处境
 _CUE_NOT_A_PERSON = ("流程", "代码", "系统", "方案", "结构", "算法", "模型", "页面", "性能",
-                     "链路", "步骤", "路径", "逻辑", "配置", "架构", "接口")
+                     "链路", "步骤", "路径", "逻辑", "配置", "架构", "接口", "简历", "话术",
+                     "提示词", "文案", "文本", "标题", "脚本", "程序", "函数", "模块", "参数",
+                     "排版", "内容", "段落", "句子", "措辞", "表达")
+
+
+def _clause_suffix(text: str, pos: int, window: int) -> str:
+    """pos 之后同小句的文字（遇标点即截断，最多 window 字）——_clause_prefix 的镜像。"""
+    parts = _CLAUSE_BREAK_RE.split(text[pos: pos + window])
+    return parts[0] if parts else ""
 
 
 def _cue_is_current(text: str, cue: str, idx: int) -> bool:
-    """处境词在这里说的是当事人的现状吗（而不是否认 / 担心 / 假设，或一个被改好的流程）。
+    """处境词在这里说的是当事人自己的现状吗。
 
-    只看同一个小句里向前 6 字（_clause_prefix 遇标点即截断），被动标记『被』『了』透明。
-    两难（『要不要关店』）与被动处境（『不得不关店』）不在这两张表里，照常算现状。
+    不算的情形：否认 / 打消（前后都查）、担心、假设、传闻、近失（差点）、他人、未然、打听，
+    以及宾语不是人的『被优化』。两难（『要不要关店』）与被动处境（『不得不关店』）照常算现状。
     """
-    before = _clause_prefix(text, idx, 6).rstrip("被了")
+    before = _clause_prefix(text, idx, _CUE_LOOKBACK).rstrip("被了")
+    recent = before[-_CUE_RECENT:]
+    cue_end = idx + len(cue)
+    after_cross = text[cue_end: cue_end + 8]
+
     if cue.startswith("被优化") and before.endswith(_CUE_NOT_A_PERSON):
         return False
-    if _CUE_NOT_CURRENT_ADJACENT.search(before) or _CUE_HYPOTHETICAL.search(before):
+    if _CUE_AFTER_DENIAL.search(after_cross) or _CUE_AFTER_TOPICAL.match(_clause_suffix(text, cue_end, 8)):
+        return False
+    if before.endswith("会不会"):          # 对将来的不确定：『会不会被裁员，谁也说不准』
+        return False
+    if _CUE_REDUP_QUESTION.search(before[-3:]):
+        return True                         # 两难：『要不要关店』——是真在为难，不是否认也不是未然
+    # 否认。『找不到工作』本身就是否定式的现状，前面的『一直没』不是对它的否认
+    if cue != "找不到工作":
+        tail = _CUE_REDUP_QUESTION.sub("", before[-4:].replace("不得不", ""))
+        if _CUE_NEGATION_NEAR.search(tail) or _CUE_NEGATION_ADJACENT.search(before):
+            return False
+    if _CUE_NEAR_MISS.search(before[-5:]) or _CUE_WORRY.search(recent):
+        return False
+    if _CUE_HYPOTHETICAL.search(before) or _CUE_HEARSAY.search(recent):
+        return False
+    if not _CUE_FIRST_PERSON_PASSIVE.search(before) and any(p in before[-4:] for p in _CUE_THIRD_PERSON):
+        return False
+    if _CUE_OTHER_PLAN.search(before) or _CUE_INFORMATIONAL.search(before):
         return False
     return True
 
@@ -341,7 +387,7 @@ def _hard_times_cues(situation_text: str) -> list:
     """命中的处境线索（裁员 / 失业 / 降薪 / 关店 / 欠薪…），按 YAML 顺序。
 
     只报最长的那一条：『被裁员了』同时含『被裁员』『被裁』『裁员』，报三遍是噪音。
-    否认 / 担心 / 假设里的处境词不算（_cue_is_current）。
+    每一次出现都单独过 _cue_is_current：『同事被裁员了，我也被裁了』前一处不算，后一处算。
     """
     matched = [c for c in _HARD_TIMES.get("cues", [])
                if any(_cue_is_current(situation_text, c, m.start())
@@ -349,16 +395,42 @@ def _hard_times_cues(situation_text: str) -> list:
     return [c for c in matched if not any(c != o and c in o for o in matched)]
 
 
+
 # 启发库检索打分用的处境词——与 cues 同源但更短：只取能出现在转译正文里的通用词
 # （『被优化了』『空窗期』这类说法不会写在文章里，拿来打分没有意义）
 _HARD_TIMES_SCORING_WORDS = ["裁员", "失业", "降薪", "关店", "欠薪", "生意难做", "寒冬"]
 
 
-# 财务后置限定词：『存款快见底』『存款不多』『钱快花光了』——有是有一点，但正在见底，
-# 不是『有结余』。落在 存款 / 结余 / 攒 之后这个窗口内 → 记为『紧张』
-_FINANCE_TIGHT_AFTER = ("快见底", "见底", "不多", "快没了", "没了", "花光", "用光",
-                        "所剩无几", "掏空")
-_FINANCE_TIGHT_WINDOW = 6
+# 财务后置限定：『存款快见底』『存款不多』『钱快花光了』——有是有一点，但正在见底，
+# 不是『有结余』。先看关键词之后同小句的文字（遇标点即停，最多 12 字）；小句里没有，
+# 再看紧接的下一小句是不是直接接着说钱的状态（『有点存款，快花光了』）——
+# 下一小句另起了主语（『存款三万，信用卡花光了』）就不算。
+_FINANCE_TIGHT_AFTER = ("快见底", "见底", "不多", "不多了", "快没了", "没了", "花光", "用光",
+                        "所剩无几", "掏空", "告急", "只剩", "一点点", "勉强", "快用完")
+_FINANCE_TIGHT_WINDOW = 12
+_FINANCE_TIGHT_STRONG = ("只剩", "告急", "勉强")            # 这几个不被后面的缓和说法抵消
+_FINANCE_TIGHT_RELIEF = ("够用", "够花", "够撑", "利息够", "够活")  # 『存款不多，但够用三年』不算紧张
+_FINANCE_OTHER_SUBJECT = ("信用卡", "房贷", "车贷", "工资", "奖金", "花呗", "网贷", "外债", "借款")
+
+
+def _finance_is_tight(text: str, idx: int, kw: str) -> bool:
+    """存款 / 结余 / 攒 后面，是不是正在见底的说法。"""
+    after = idx + len(kw)
+    own_clause = _clause_suffix(text, after, _FINANCE_TIGHT_WINDOW)
+    hits = [t for t in _FINANCE_TIGHT_AFTER if t in own_clause]
+    nxt = after + len(own_clause)
+    while nxt < len(text) and _CLAUSE_BREAK_RE.fullmatch(text[nxt]):
+        nxt += 1
+    if not hits:
+        next_clause = _clause_suffix(text, nxt, 12)
+        if next_clause and not any(s in next_clause[:3] for s in _FINANCE_OTHER_SUBJECT):
+            hits = [t for t in _FINANCE_TIGHT_AFTER if t in next_clause]
+    if not hits:
+        return False
+    if any(t in hits for t in _FINANCE_TIGHT_STRONG):
+        return True
+    # 缓和说法可以在同小句里，也可以在紧接的下一小句：『存款不多但够用三年』『存款不多，但利息够生活』
+    return not any(r in text[after: nxt + 12] for r in _FINANCE_TIGHT_RELIEF)
 
 
 # Industry keyword -> cluster mapping
@@ -609,9 +681,7 @@ def triage(situation_text: str) -> dict:
         if kw == "攒" and situation_text[idx + 1: idx + 2] in ("不", "没", "无", "未"):
             continue
         # 后置限定：有是有一点，但正在见底——『存款快见底』不是『有结余』，更不是『经济缓冲』这种优势
-        if kw in ("存款", "结余", "攒") and any(
-                t in situation_text[idx + len(kw): idx + len(kw) + _FINANCE_TIGHT_WINDOW]
-                for t in _FINANCE_TIGHT_AFTER):
+        if kw in ("存款", "结余", "攒") and _finance_is_tight(situation_text, idx, kw):
             extracted["finances"] = "紧张"
             break
         extracted["finances"] = status

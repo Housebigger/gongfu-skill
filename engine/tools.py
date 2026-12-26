@@ -446,10 +446,11 @@ def _build_execution_guide(route_to: list, info: dict, triage_result: dict, stre
     # Step 0a: 处境优先于优势——被裁员 / 失业 / 降薪是生活被打了一下，先承认，再谈他手里有什么
     hard_cues = info.get("hard_times_cues") or []
     if hard_cues:
-        steps.append(f"第{step_num}步：先接住处境。他正在经历{'、'.join(hard_cues)}，这不只是一个职业问题，"
-                     "是生活被打了一下——先承认这一点，再往下谈。"
+        steps.append(f"第{step_num}步：先接住处境。他话里带着这些难处：{'、'.join(hard_cues)}——"
+                     "这不只是一个职业问题，是生活被打了一下，先承认这一点，再往下谈。"
                      "不说'很快就会好'，也不说'完了'；按 knowledge_context 里 hard_times 的步骤陪他过一遍，"
-                     "守住那几条诚实边界（给方向不给时间表、不评论局势、不荐股），"
+                     "守住卡片里的全部诚实边界（原文是类比、给方向不给时间表、不评论局势、不荐股、"
+                     "欠薪和劳动纠纷找法律援助），"
                      "并按 reading_map 给他两三篇能读的。")
         step_num += 1
 

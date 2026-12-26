@@ -336,11 +336,27 @@ _CUE_REALITY = re.compile(r"现在|如今|今年|这次|真的|确实|其实|到
 _CUE_HEARSAY = re.compile(r"听说|据说|传闻|传言|新闻|网上|报道|消息|都说|都在说|都在传|都在转|视频里|群里"
                           r"|电视上说|电视里|报纸上|报上说|抖音上|抖音里|朋友圈|热搜|刷到|帖子里")
 _CUE_HEARSAY_AFTER = re.compile(r"^的?(新闻|消息|报道|传闻|传言)")      # 『裁员新闻』『倒闭的消息』
-_CUE_AFTER_CERTIFICATE = re.compile(r"^了?证(?:明|件|券)?$")   # 『丢了工作证』丢的是证件；『被辞退了证都开了』不是
+# 『丢了工作证』丢的是证件；『被辞退了证都开了』不是。『失业证明怎么开』『失业证该怎么办』是打听怎么办证，
+# 与『失业保险怎么领』同一待遇；『失业证办不下来』说的是办不下来这件事，照常算
+_CUE_AFTER_CERTIFICATE = re.compile(
+    r"^了?证(?:明|件|券)?(?:$|怎么|如何|该|能不能|哪里|在哪|去哪|需要|好不好办|办不办|好办|难办"
+    r"|(?:能|可以)(?:办|开|领|申请|补|代办))")
 # 受事写在处境词后面：『被裁员的是我朋友』『失业了，说的是我哥』；『被裁员的确实是我朋友』『被裁的名单里有我爸』
 _CUE_POSTPOSED = re.compile(r"^(?:了?[，,]?(?:说|讲|指)?的是|了?的)")
 _CUE_PATIENT_UNKNOWN = re.compile(r"不知道(?:是)?谁|不知(?:道)?(?:是)?谁|还不知道$")   # 『被裁员的还不知道是谁』
-_CUE_PATIENT_LIST = re.compile(r"^(?:就|也|都)?(?:是|有|包括)")                     # 『被欠薪的有我哥』
+_CUE_PATIENT_LIST = re.compile(r"^(?:[^，。]{0,6}?(?:里|上|当中|之中|中间))?(?:就|也|都|还)?(?:是|有|包括)")   # 『被欠薪的有我哥』『名单上有我爸』
+# 『被裁员的是我朋友』是分裂句（……的是 X）；后面没点到人的（『被裁员的是运营部』）不是我的事。
+# 『被裁员的人是我』『失业的同学是我学姐』『倒闭的那家店是我常去的』是判断句：主语里有人称的看主语，否则看表语
+_CUE_CLEFT_AFTER = re.compile(r"^了?[，,]?(?:说|讲|指)?的是")
+_CUE_PREDICATE_IS = re.compile(r"^(?P<subject>[^，。]{0,8}?)(?:就|也|正|确实|真正|其实)?(?:的)?是")
+_CUE_PREDICATE_IS_MINE = re.compile(   # 表语说的是我或我的店：『是我』『是我开的』『是我们家开的』；『是我常去的』不是
+    r"^我(?:们)?(?:家)?(?:$|[，。！？；、]|的|开|做|办|经营|合伙|一起|俩|几个|自己|一个|跟|和)")
+# 光秃秃的『的』后面是话题加评述：『失业的同学我昨天碰到了』『倒闭的那家店我上周还去过』——话题不是我，
+# 后半句的『我』就不是受事。只有话题是我自己（『被裁员的我不知道怎么办』）才算我的事
+_CUE_TOPIC_IS_ME = re.compile(r"^我(?:们)?")
+_CUE_TOPIC_MY_GROUP = re.compile(r"^我(?:们)?(?:的)?(?:公司|店|厂|单位|部门|团队|组|班|学校|小区|村|镇|市|国|这边|那边|这里|那边)")
+_CUE_COMMENT_ABOUT_OTHERS = re.compile(   # 『被裁员的我也认识几个』：后半句说的是我认识的别人
+    r"^我(?:们)?(?:也|都|还|只|就|以前|之前|原来|早|倒)?(?:认识|见过|碰到|碰见|遇见|遇到|听说|帮过|劝过|安慰过|扶过|救过|陪过|照顾过)")
 _CUE_STATE_CUES = ("撑不住",)           # 『快撑不住了』是正在恶化的现状；『快倒闭了』是还没发生
 # 未然：『公司要裁员』『我快失业了』『老板要给我降薪了』『这样下去会失业』『眼看要关店了』
 _CUE_UNREALIZED = re.compile(r"(准备|计划|打算|想要|即将|将要|将会|可能|也许|说不定|预计|眼看|快要|想|要|会|快)"
@@ -401,8 +417,6 @@ _CUE_SELF_DESCRIPTION = re.compile(
 _CUE_ASKING_FOR = re.compile(r"[替帮为给]$")
 _CUE_ASKING_FOR_PREV = re.compile(r"替|帮")   # 前一个小句里的『替 / 帮 + 别人 + 问』
 _CUE_ASKING = re.compile(r"问|打听|咨询|了解|查")
-# 『被裁员的是我朋友』是分裂句（……的是 X）；后面没点到人的（『被裁员的是运营部』）不是我的事
-_CUE_CLEFT_AFTER = re.compile(r"^了?[，,]?(?:说|讲|指)?的是")
 _CUE_JOINT_SUBJECT = re.compile(r"^我(?:们)?(?:和|跟|与|还有)")   # 『我和同事一起被裁员了』
 _CUE_JOINT_LIST = ("我", "我们", "我俩", "我们俩", "本人", "我自己")   # 『我、我老婆都失业了』——顿号是小句边界，前一个小句只有『我』
 # 别人的店 / 公司：『我家楼下的店倒闭了』『和我们合作的那家公司倒闭了』
@@ -458,6 +472,49 @@ def _nearest_person(text: str):
     return None if last is None else (not last[1], last[2])
 
 
+def _postposed_is_other(cue: str, after: str, rest: str):
+    """处境词后面『的 + rest』说的是谁：True = 别人，False = 我，None = 没点到人（回到前缀判断）。
+
+    三种写法：
+      分裂句、判断句——『被裁员的是我朋友』『被裁员的人是我』『失业的同学是我学姐』：主语里有人称的看主语，否则看表语；
+      列举——『被欠薪的有我哥』『名单里有我爸也有我』：看最后一个；
+      话题加评述——『失业的同学我昨天碰到了』『倒闭的那家店我上周还去过』：话题不是我，就不是我的事。
+    欠薪类线索里『的』后面多半是欠钱的一方（『没发工资的老板跑了』），只有分裂句和列举句才看后置片段。
+    """
+    if _CUE_PATIENT_UNKNOWN.search(rest):
+        return True   # 『被裁员的还不知道是谁』
+    if _CUE_CLEFT_AFTER.match(after):
+        named = _nearest_person(rest)
+        return True if named is None else not (named[0] or _CUE_JOINT_SUBJECT.match(rest))
+    copula = _CUE_PREDICATE_IS.match(rest)
+    if copula and cue not in _CUE_WAGE_CUES:
+        subject, predicate = rest[:copula.end("subject")], rest[copula.end():]
+        who = _nearest_person(subject)
+        if who is None:
+            who = _nearest_person(predicate)
+            if who is not None and who[0]:
+                return not bool(_CUE_PREDICATE_IS_MINE.match(predicate))
+        return who is None or not who[0]
+    listed = _CUE_PATIENT_LIST.match(rest)
+    if listed:
+        named = _nearest_person(rest)
+        if named is None:
+            return None   # 『被裁员的都是临时工』：回到前缀判断
+        if _CUE_COMMENT_ABOUT_OTHERS.match(rest[listed.end():]):
+            return True   # 『失业的同学里我也认识几个』
+        return not (named[0] or _CUE_JOINT_SUBJECT.match(rest))
+    if cue in _CUE_WAGE_CUES or _nearest_person(rest) is None:
+        return None
+    return not _postposed_topic_is_mine(rest)
+
+
+def _postposed_topic_is_mine(rest: str) -> bool:
+    """话题加评述里，话题是不是我自己：『被裁员的我不知道怎么办』是；
+    『失业的同学我昨天碰到了』『被裁员的我们公司就有好几个』『被裁员的我也认识几个』不是。"""
+    return bool(_CUE_TOPIC_IS_ME.match(rest) and not _CUE_TOPIC_MY_GROUP.match(rest)
+                and not _CUE_COMMENT_ABOUT_OTHERS.match(rest))
+
+
 def _cue_is_about_someone_else(clause: str, cue: str, after: str, prev_clause: str) -> bool:
     """处境词所在的小句，说的是不是别人的事。
 
@@ -471,17 +528,9 @@ def _cue_is_about_someone_else(clause: str, cue: str, after: str, prev_clause: s
     post = _CUE_POSTPOSED.match(after)
     if post:
         rest = _CLAUSE_BREAK_RE.split(after[post.end():])[0]
-        if _CUE_PATIENT_UNKNOWN.search(rest):
-            return True   # 『被裁员的还不知道是谁』
-        named = _nearest_person(rest)
-        if named is not None:
-            names_the_patient = True
-            if cue in _CUE_WAGE_CUES and not _CUE_CLEFT_AFTER.match(after) and not _CUE_PATIENT_LIST.match(rest):
-                names_the_patient = False   # 『没发工资的老板跑了』：『的』后面是欠钱的一方，不是受事
-            if names_the_patient:
-                return not (named[0] or _CUE_JOINT_SUBJECT.match(rest))   # 点到的是我才记
-        elif _CUE_CLEFT_AFTER.match(after):
-            return True   # 分裂句里没点到人：『被裁员的是运营部』不是我的事
+        verdict = _postposed_is_other(cue, after, rest)
+        if verdict is not None:
+            return verdict
         # 『被裁员的都是临时工』：后置片段里没有人称，回到前缀判断
     place = _CUE_OTHER_PLACE.search(clause)
     if place and "被" not in clause[:place.start()] and not _CUE_SELF.search(clause, place.start()):
@@ -547,7 +596,7 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
         return False   # 『被裁了我才知道』是被字句加『了』，不是『老板裁了我』；由『被裁』那一处去记
     if (_CUE_AFTER_DENIAL.search(after) or _CUE_AFTER_TOPICAL.match(_clause_suffix(text, cue_end, 10))
             or _CUE_HEARSAY_AFTER.match(_clause_suffix(text, cue_end, 6))
-            or _CUE_AFTER_CERTIFICATE.match(_clause_suffix(text, cue_end, 6))):
+            or _CUE_AFTER_CERTIFICATE.match(_clause_suffix(text, cue_end, 8))):
         return False
     if before.endswith("会不会"):          # 对将来的不确定：『会不会被裁员，谁也说不准』
         return False

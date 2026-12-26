@@ -662,7 +662,8 @@ class TestHardTimesRouting(unittest.TestCase):
                                ("被公司裁了三回了", ["裁了"]), ("被公司裁了两次", ["裁了"]), ("老板把我裁了两次", ["把我裁了"]),
                                ("我们部门被裁了一半", ["被裁"]), ("我们组被裁了一半", ["被裁"]),
                                ("老板把我炒了", ["把我炒了"]), ("我被炒了", ["被炒了"]), ("被炒鱿鱼了", ["被炒鱿鱼"]),
-                               ("被迫离职", ["被迫离职"]), ("我们经理把我裁了", ["把我裁了"])):
+                               ("被迫离职", ["被迫离职"]), ("我们经理把我裁了", ["把我裁了"]), ("被老板炒了", ["被炒了"]),
+                               ("被公司炒了", ["被炒了"]), ("被领导炒了我", ["被炒了"]), ("领导炒了我", ["把我炒了"])):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), expected)
         # 裁的是别人、裁了多少人：不是我；『裁』的另一个意思是剪掉、砍掉——『预算被裁了一半』『我裁了一块布』不是裁员
@@ -670,6 +671,7 @@ class TestHardTimesRouting(unittest.TestCase):
                      "公司裁员一百多人", "同事被炒了", "我炒了一个人", "我裁了人", "预算被裁了一半", "照片被裁了",
                      "我把视频裁掉了一段", "编制被裁了", "订单被裁了", "我裁了一块布", "经费被裁掉三成", "简历被裁了一页",
                      "被裁了一半的同事都走了", "我把文稿裁了一半", "差点被公司裁了", "差点被老板辞退了",
+                     "菜被炒了", "饭被炒了", "鸡蛋炒了",
                      "被裁了吧，你就是想多了", "降薪了吧，你多虑了"):
             with self.subTest(text=text):
                 self.assertEqual(self._cues(text), [])
@@ -820,11 +822,36 @@ class TestHardTimesFinances(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self._finances(text), "有结余")
 
+    def test_money_back_needs_to_be_a_fact_not_a_wish_or_a_negation(self):
+        # 第九轮终审：上一轮收的『就还 / 会还 / 能还 / 解套』没有否定与位置守卫，把仍紧张的句子翻回了有结余
+        for text in ("存款被套了，还没解套", "存款套牢了，希望早点解套", "存款借给亲戚了，不知道能不能还",
+                     "存款亏了，就还剩一点", "存款拿去还债了，慢慢会还上的", "存款亏了，没赚回来", "存款借出去，别指望会还"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+        # 孪生句：钱确实回来了
+        for text in ("存款亏了又赚回来了", "存款被骗过，现在又攒回来了", "存款借给亲戚应急，下个月就还",
+                     "存款被套过，今年解套了", "存款借出去了，还回来了"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
+    def test_bare_not_enough_and_other_names_of_investments(self):
+        # 第九轮终审：裸『存款不够』『存款不足』『仅够 / 就够 / 光够』；投资亏损的别名与主语隔了一层的写法
+        for text in ("存款不够", "存款不足", "存款不够，只能刷信用卡", "存款仅够糊口", "存款仅够吃饭", "存款就够吃饭了",
+                     "存款光够吃饭", "存款不足，撑不到月底"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "紧张")
+        for text in ("存款不够买房但够生活", "存款五万，不够房租", "每月结余不够稳定", "存款利息不够多",
+                     "存款有二十万，A股亏了一半", "存款二十万，我买的基金赔了一半",
+                     "存款有二十万，我在股票上亏了一半", "存款有一些，我在股市亏了不少", "存款够不够", "存款不足吗"):
+            with self.subTest(text=text):
+                self.assertEqual(self._finances(text), "有结余")
+
     def test_tight_finances_never_becomes_a_strength(self):
         # v1.8.1 及之前：『存款快见底』→ 有结余 → 捏造出『有一定的经济缓冲』
         for text in (UNEMPLOYED, "花光了存款，现在很迷茫", "掏空了存款付首付，现在很迷茫",
                      "存款都赔进去了，现在很迷茫", "存款越来越少，现在很迷茫", "存款不够用了，现在很迷茫",
-                     "存款只够撑一个月，现在很迷茫"):
+                     "存款只够撑一个月，现在很迷茫", "存款被套了，还没解套，现在很迷茫",
+                     "存款不够，现在很迷茫"):
             with self.subTest(text=text):
                 d = consult(text, "analyze")
                 strengths = d["knowledge_context"]["user_strengths"]
@@ -907,6 +934,15 @@ class TestHardTimesToolkit(unittest.TestCase):
         # 『生意不好做』『店里没生意』这一族口语此前的检索证据也没有
         for text in ("工资一直没发", "工资也没发，怎么办", "工资还没发", "店关了", "关了店", "把店关了",
                      "生意不好做，房租都交不起", "最近生意不好", "生意冷清", "店里没生意", "生意越来越差"):
+            with self.subTest(text=text):
+                self.assertTrue(router._hard_times_evidence(text), text)
+                hits = router.get_mao_inspiration(text, None, limit=3)
+                self.assertTrue(any("hard_times/" in h["path"] for h in hits), hits)
+
+    def test_inspiration_retrieval_follows_pattern_cues_too(self):
+        # 第九轮终审：按模式记下来的线索，规范形不是用户话里的字面——换算要按模式命中来认
+        for text in ("被公司裁了，很迷茫", "工资三个月没发了，房租都快交不起", "工资拖了两个月没发", "生意很冷清，一天没几个客人",
+                     "被老板炒了", "被领导炒了我"):
             with self.subTest(text=text):
                 self.assertTrue(router._hard_times_evidence(text), text)
                 hits = router.get_mao_inspiration(text, None, limit=3)

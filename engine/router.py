@@ -502,6 +502,8 @@ _CUE_CUT_OBJECTS = _CUE_NOT_A_PERSON + ("预算", "经费", "照片", "图片", 
                                       "费用", "开支", "成本", "面积", "尺寸", "菜单", "订单", "项目", "编制", "名额", "人员",
                                       "布料", "图纸", "片段", "时长", "字数", "课时", "文稿", "稿子", "文字", "台词", "歌词")
 _CUE_CUT_OBJECT_AFTER = re.compile(r"^(?:一块|一张|一段|一截|一节|一页|一件)(?:布|纸|照片|视频|料|肉|蛋糕)")
+# 『炒』的另一个意思：这些词在句子里时，『被炒了』说的是菜
+_CUE_STIR_FRY = re.compile(r"(?:菜|饭|鸡蛋|蛋|肉|虾|面|米粉|河粉|牛河|花生|瓜子|豆|栗子|酱|馅|鱿鱼)$")
 
 
 def _clause_suffix(text: str, pos: int, window: int) -> str:
@@ -665,6 +667,8 @@ def _cue_is_current(text: str, cue: str, idx: int) -> bool:
     # 『预算被裁了一半』『我把视频裁掉了一段』『我裁了一块布』：裁的不是人（『被公司裁了』『我们部门被裁了一半』才是）
     if cue in ("被裁", "裁了", "裁掉") and (any(n in clause for n in _CUE_CUT_OBJECTS) or _CUE_CUT_OBJECT_AFTER.match(after)):
         return False
+    if cue in ("被炒了", "被炒鱿鱼", "把我炒了") and _CUE_STIR_FRY.search(clause):
+        return False   # 『菜被炒了』『饭被炒了』
     if cue == "裁了我" and idx > 0 and text[idx - 1] == "被":
         return False   # 『被裁了我才知道』是被字句加『了』，不是『老板裁了我』；由『被裁』那一处去记
     suffix = _clause_suffix(text, cue_end, 10)
@@ -764,14 +768,22 @@ _CUE_SCORING_BRIDGE = {"拖欠工资": "欠薪", "工资拖欠": "欠薪", "发�
                        "工资一直没发": "欠薪", "工资也没发": "欠薪", "工资还没发": "欠薪", "工资没发过": "欠薪",
                        "店关了": "关店", "关了店": "关店", "把店关了": "关店", "关掉店": "关店", "把店关掉": "关店",
                        "生意不好做": "生意难做", "生意不好": "生意难做", "生意冷清": "生意难做",
-                       "裁掉": "裁员", "把我裁掉": "裁员", "把我炒了": "裁员", "被炒了": "裁员", "被炒鱿鱼": "裁员", "被迫离职": "裁员",
+                       "裁了": "裁员", "裁掉": "裁员", "把我裁掉": "裁员", "把我炒了": "裁员", "被炒了": "裁员", "被炒鱿鱼": "裁员", "被迫离职": "裁员",
                        "生意越来越差": "生意难做", "没生意": "生意难做"}
 
 
 def _hard_times_bridge_pairs(situation: str) -> list:
     """换算表里在用户话中出现的那几条。打分时比固定词多加一档：『工资一直没发』要靠换算过来的『欠薪』
     才排得过同样写着『工资』的旧篇目，系列才带得出来。"""
-    return [(cue, word) for cue, word in _CUE_SCORING_BRIDGE.items() if cue in situation]
+    pairs = [(cue, word) for cue, word in _CUE_SCORING_BRIDGE.items() if cue in situation]
+    for pattern, label in _CUE_PATTERNS:   # 『工资三个月没发了』记作『工资没发』——规范形不是用户话里的字面，按模式认
+        if label in _CUE_SCORING_BRIDGE:
+            pairs += [(m.group(), _CUE_SCORING_BRIDGE[label]) for m in pattern.finditer(situation)]
+    return pairs
+
+
+def _hard_times_pattern_labels(situation: str) -> set:
+    return {label for pattern, label in _CUE_PATTERNS if pattern.search(situation)}
 
 
 def _hard_times_scoring_pairs(situation: str) -> list:
@@ -782,7 +794,9 @@ def _hard_times_scoring_pairs(situation: str) -> list:
 # 字面词表枚举不完的说法按模式找，记成规范写法：『工资三个月没发了』『工资拖了两个月没发』记作『工资没发』；
 # 『没发货款 / 没发票 / 没发生』不是。现状判断照常走 _cue_is_current
 _CUE_PATTERNS = ((re.compile(r"工资(?:[^，。]{0,6}?)没发(?![货票生现])"), "工资没发"),
-                (re.compile(r"生意(?:[^，。]{0,3}?)冷清"), "生意冷清"))
+                (re.compile(r"生意(?:[^，。]{0,3}?)冷清"), "生意冷清"),
+                (re.compile(r"被[^，。]{1,4}炒了"), "被炒了"),            # 『被老板炒了』『被公司炒了』
+                (re.compile(r"(?:老板|领导|经理|公司|单位)[^，。]{0,3}炒了我"), "把我炒了"))
 
 
 # 『寒冬重读』系列在启发库里的位置（path 相对于 inspiration/ 根目录）
@@ -798,7 +812,7 @@ def _hard_times_evidence(situation: str) -> bool:
     """
     low = (situation or "").lower()
     words = _HARD_TIMES.get("cues", []) + _HARD_TIMES_SCORING_WORDS + list(_CUE_SCORING_BRIDGE)
-    return any(w.lower() in low for w in words)
+    return any(w.lower() in low for w in words) or bool(_hard_times_pattern_labels(low))
 
 
 # 财务流失限定：『存款快见底』『存款不多』『钱快花光了』『存款亏光了』——有是有一点，但正在见底，
@@ -821,7 +835,8 @@ _FINANCE_TIGHT_AFTER = ("快见底", "见底", "见了底", "不多", "不多了
                         "剩个零头", "剩零头",
                         # 第八轮终审：钱不够用、空了、耗尽、只够撑——与『快见底』同族
                         "不够用", "不够花", "不够生活", "不够吃饭", "不够养家", "不够糊口", "不够交", "不够还",
-                        "不够治病", "不够看病", "不够付房租", "不够租房", "不太够", "不大够", "只够",
+                        "不够治病", "不够看病", "不够付房租", "不够租房", "不太够", "不大够", "只够", "仅够", "就够", "光够",
+                        "不够", "不足",
                         "撑不住", "撑不了", "撑不到", "撑不过", "空了", "清空", "耗尽", "不剩多少", "没剩下多少", "紧张")
 _FINANCE_TIGHT_BEFORE = ("花光", "用光", "花完", "用完", "掏空", "赔光", "亏光", "败光", "输光",
                          "亏了", "亏掉", "赔了", "赔掉", "赔进", "折进", "套牢", "贴进", "垫进", "搭进", "填进", "透支了")
@@ -829,15 +844,19 @@ _FINANCE_TIGHT_OWN_SUBJECT = ("利息", "收益", "分红", "利率")   # 『存
 _FINANCE_TIGHT_WINDOW = 12
 # 这几个不被后面的缓和说法抵消。『就剩』只在后面是『一点 / 这么点 / 个零头』时才算强
 _FINANCE_TIGHT_STRONG = ("只剩", "就剩一点", "就剩这么", "就剩这些", "就剩个零头", "告急", "勉强", "所剩无几")
-# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没 / 不太 / 只』不算（『不多，不够用』『存款只够吃饭』），『够呛』不算，
+# 缓和说法：『存款不多，但够用三年』。前面的『不 / 没 / 不太 / 只 / 仅 / 就 / 光』不算（『不多，不够用』『存款只够吃饭』），『够呛』不算，
 # 反问也不算（『不多，怎么够花』）；『还债之后还剩不少』『用了不少，还有大半』也是缓和
-_FINANCE_TIGHT_RELIEF = re.compile(r"(?<![不没只])(?<!不太)(?<!不大)够(?!呛)|还(?:剩|有)(?:不少|很多|好多|大半|多半|多数)")
+_FINANCE_TIGHT_RELIEF = re.compile(r"(?<![不没只仅就光])(?<!不太)(?<!不大)够(?!呛)|还(?:剩|有)(?:不少|很多|好多|大半|多半|多数)")
 _FINANCE_NO_RELIEF = re.compile(r"(怎么|哪|咋|凭什么|拿什么)$")
 # 钱又回来了（『存款亏了又赚回来了』『存款被骗过，现在又攒回来了』）：与缓和说法同一待遇，只抵消弱限定词
-_FINANCE_RECOVERED = re.compile(r"攒回来|赚回来|挣回来|补回来|还回来了|回本|翻本|回血|就还|会还|能还|解套")
+# 『解套』要是既成事实（『还没解套』『希望早点解套』不算）；『就还』是『下个月就还』这种已经说定了的，
+# 『就还剩一点』『下个月就还房贷』不算；『会还 / 能还』只是打算，一律不算
+_FINANCE_RECOVERED = re.compile(
+    r"(?<![不没])(?:攒回来|赚回来|挣回来|补回来|还回来了|回本|翻本|回血|解套了|已经解套|后来解套|终于解套)"
+    r"|(?:下个月|这个月|月底|下周|星期|明年|年后|过几天|过两天|很快|回头|一发工资)[^，。]{0,3}就还(?:$|[，。！？；、,.!?;:…—])")
 # 下一小句说的是别的钱：信用卡、贷款、利息，还有股票 / 基金 / 门店的亏损（『存款有二十万，股票亏了一半』）
 _FINANCE_OTHER_SUBJECT = ("信用卡", "房贷", "车贷", "工资", "奖金", "花呗", "网贷", "外债", "借款", "利息", "理财",
-                         "股票", "基金", "期货", "证券", "股市", "币", "门店", "店", "公司", "生意", "投资", "黄金")
+                         "股票", "A股", "基金", "期货", "证券", "股市", "币", "门店", "店", "公司", "生意", "投资", "黄金")
 _FINANCE_QUESTION_AFTER = re.compile(r"^(了吗|了没|了没有|了么|了嘛|吗|嘛|么)")   # 『存款花光了吗』『存款亏了吗』是问句，不是陈述
 _FINANCE_QUESTION_END = re.compile(r"(吗|[?？])$")                               # 『存款赔了不少吗』整句是问
 
@@ -855,7 +874,10 @@ def _tight_hits(clause_text: str) -> list:
             if (_negated_at(clause_text, m.start())
                     or _CUE_NEAR_MISS.search(clause_text[max(0, m.start() - 6): m.start()])
                     or _FINANCE_QUESTION_AFTER.match(clause_text[m.end():])
-                    or _FINANCE_QUESTION_END.search(clause_text)):
+                    or _FINANCE_QUESTION_END.search(clause_text)
+                    or (t.startswith("不") and m.start() > 0 and clause_text[m.start() - 1] == t[1])   # 『够不够』
+                    # 裸『不够 / 不足』只在小句末尾才算钱不够：『存款不够稳定』『不够房租』（另起主语）说的不是存款见底
+                    or (t in ("不够", "不足") and clause_text[m.end():] != "")):
                 continue
             hits.append(t)
     if clause_text.endswith("很少"):        # 『存款很少』；『存款很少动』说的是没怎么动用
@@ -888,7 +910,8 @@ def _finance_is_tight(text: str, idx: int, kw: str) -> bool:
         nxt += 1
     if not hits:
         next_clause = _clause_suffix(text, nxt, 12)
-        if next_clause and not any(s in next_clause[:3] for s in _FINANCE_OTHER_SUBJECT):
+        # 『A股亏了一半』『我买的基金赔了一半』『我在股票上亏了』——主语落在前 6 个字里就算别的钱
+        if next_clause and not any(s in next_clause[:6] for s in _FINANCE_OTHER_SUBJECT):
             hits = _tight_hits(next_clause)
     if not hits:
         return False

@@ -60,14 +60,26 @@ def _reference_text(number: str) -> str:
     return matches[0].read_text(encoding="utf-8")
 
 
-# 原文文件的版式：开头的「> 」行是题解，文末「注　　释」之后是注释——都是编者的话
+# 原文文件的版式：开头的「> 」行是题解，文末「注　　释」之后是注释——都是编者的话。
+# 少数几篇的题解是日期下面的第一个普通段落，版式上与正文无异，只能按编号记下
 _NOTE_HEADING_RE = re.compile(r"^\s*注\s*释\s*$", re.M)
+_PLAIN_EDITORIAL_NOTE = {"100", "107"}
 
 
-def _reference_body(text: str) -> str:
+def _reference_body(text: str, number: str) -> str:
     """去掉题解和文末注释，只留毛泽东的正文。"""
     text = _NOTE_HEADING_RE.split(text)[0]
-    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(">"))
+    lines = [line for line in text.split("\n") if not line.lstrip().startswith(">")]
+    if number in _PLAIN_EDITORIAL_NOTE:
+        date = next(i for i, line in enumerate(lines) if line.startswith("（"))   # 第二行：写作日期
+        end = date + 1
+        while end < len(lines) and not lines[end].strip():
+            end += 1
+        start = end
+        while end < len(lines) and lines[end].strip():
+            end += 1
+        lines = lines[:start] + lines[end:]
+    return "\n".join(lines)
 
 
 def _anchor_numbers(text: str):
@@ -175,7 +187,7 @@ class TestHardTimesQuotes(unittest.TestCase):
                               f"{where}: 引了《{source}》，但本篇头部「原文对应」没有列主线编号 {number}")
                 reference = _reference_text(number)
                 if not _EDITORIAL_RE.search(note_text):
-                    reference = _reference_body(reference)
+                    reference = _reference_body(reference, number)
                 self.assertTrue(
                     _pieces_in_order(reference, pieces, MAX_OMIT_GAP),
                     f"{where}: 直引在《{source}》（{number}）的正文里按顺序找不到，或省略号两侧相隔超过 "
@@ -190,13 +202,25 @@ class TestHardTimesQuotes(unittest.TestCase):
         ref = _reference_text("067")
         note_quote = ["精简机关，充实连队，加强基层"]
         self.assertTrue(_pieces_in_order(ref, note_quote, MAX_OMIT_GAP))       # 注释〔1〕里确实有
-        self.assertFalse(_pieces_in_order(_reference_body(ref), note_quote, MAX_OMIT_GAP))
+        self.assertFalse(_pieces_in_order(_reference_body(ref, "067"), note_quote, MAX_OMIT_GAP))
         body_quote = ["气候变化了，衣服必须随着变化。"]
-        self.assertTrue(_pieces_in_order(_reference_body(ref), body_quote, MAX_OMIT_GAP))
+        self.assertTrue(_pieces_in_order(_reference_body(ref, "067"), body_quote, MAX_OMIT_GAP))
         self.assertTrue(_EDITORIAL_RE.search("注释所引"))
         self.assertTrue(_EDITORIAL_RE.search("题解所引"))
         self.assertTrue(_EDITORIAL_RE.search("题注所引"))
         self.assertFalse(_EDITORIAL_RE.search("第二段"))
+
+    def test_plain_editorial_notes_are_stripped_by_number(self):
+        """100 / 107 的题解是日期下面的第一个普通段落（编者的话），按编号剥掉；别的地方不再有这种版式。"""
+        for number in sorted(_PLAIN_EDITORIAL_NOTE):
+            text = _reference_text(number)
+            first = text.split("\n")[3]
+            self.assertTrue(first.startswith("\u3000\u3000"), f"{number}: 第 4 行应是普通段落，实际 {first[:12]!r}")
+            self.assertNotIn(first.strip()[:16], _reference_body(text, number), f"{number}: 题解没有被剥掉")
+            self.assertIn(first.strip()[:16], text)
+        # 076 的第一个段落是毛泽东的正文（讲话的开头），不在名单里，不能被剥
+        body = _reference_body(_reference_text("076"), "076")
+        self.assertIn(_reference_text("076").split("\n")[3].strip()[:16], body)
 
     def test_order_and_gap_check_has_teeth(self):
         """规矩 1 的检查本身要能抓住「顺序颠倒」和「隔着半篇拼起来」。"""

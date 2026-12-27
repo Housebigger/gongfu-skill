@@ -1,0 +1,159 @@
+# 寒冬打法速查
+# 蒸馏自 methodology/mao_zedong_thought/inspiration/inspiration_on_today_life/hard_times/（「寒冬重读」系列）
+# 只含 evergreen 的心法与诚实边界，不含任何带日期的宏观判断、时局评论或经济预测。
+# 与 policy-deduction-tools.yaml 同一模式：本文件「故意没有 cluster_match」——
+#   按处境线索注入、不按集群，勿补 cluster_match。
+# cues（处境线索）的作用有两个：
+#   （1）router.triage 把命中的线索记进 extracted_info.hard_times_cues，analyze 据此注入本卡片；
+#   （2）既无意图又无行业时，把路由从 need_more_info 救回 problem-diagnosis（已有路由的句子不变）。
+#   线索只收明确的处境词；不收『难 / 累 / 差』这类裸词（会到处误命中）。
+#   每一个线索都还要过 router._cue_is_current 的「现状」守卫才算数——出现在否认、担心、假设、
+#   传闻与媒体、近失（差点）、他人、已翻篇的往事、未然、打听里的处境词，不是当事人自己的现状，不记
+#   （宁可不记，不捏造）。
+#   所以这里可以放心收『裁员』『被优化』『辞退』这类裸词：『裁员名单上没有我』『流程被优化了』『辞退员工』
+#   会被守卫挡下；而施事者在句子里、受事是我的说法照常记下（『被老板辞退了』『老板把我裁了』『老板欠薪三个月』）。
+#   处境词只描述处境，不描述情绪——危机与耗竭另有两张词表（methodology-tools.yaml::crisis_signals），
+#   且危机检测先于一切，两套词表不混用（tests/test_hard_times.py 有一条测试钉住互不包含）。
+# 结构说明：mindset_tools 是「有序列表」（步骤有先后），reading_map 是静态导读（键为处境标签）；
+#   其中路径都相对于 inspiration_on_today_life/ 目录。
+
+cues:
+  - 被裁员
+  - 被裁
+  - 把我裁了
+  - 把我辞退了
+  - 把我开除了
+  - 把我优化掉
+  - 裁员
+  - 裁了            # 『被公司裁了』『被老板裁了』——施事把单音节的『裁』隔开了；裁了多少人的由守卫挡下
+  - 裁掉            # 『被公司裁掉了』
+  - 把我裁掉
+  - 被优化了        # 职场委婉语
+  - 被优化掉
+  - 把我优化了
+  - 优化掉了我
+  - 被优化          # 裸形（『上周被优化，赔偿没谈好』）；宾语不是人时由守卫挡下
+  - 被辞退
+  - 被解雇
+  - 被开除
+  - 辞退            # 裸形：『被老板辞退了』『老板辞退了我』；宾语是别人或只是话题（『辞退员工』『辞退赔偿』）时由守卫挡下
+  - 解雇
+  - 开除
+  - 劝退            # 『被公司劝退了』；宾语是别人或只是话题（『劝退员工』『劝退了一批人』）时由守卫挡下
+  - 被迫辞职
+  - 被迫离职
+  - 把我炒了        # 『老板把我炒了』
+  - 被炒了
+  - 被炒鱿鱼
+  - 炒我鱿鱼        # 『老板炒我鱿鱼』
+  - 把我炒鱿鱼      # 『老板把我炒鱿鱼了』
+  - 逼我辞职        # 『公司逼我辞职』『变相逼人辞职』——主动辞职是自己的选择，不收
+  - 逼着辞职
+  - 逼人辞职
+  - 变相裁员
+  - 要求主动辞职    # 『被要求主动辞职』；『我想主动辞职』不收
+  - 让我主动辞职
+  - 被要求辞职
+  - 要求我们主动辞职
+  - 裁了我          # 『老板裁了我』
+  - 裁了我们
+  - 下岗
+  - 丢了工作        # 『我丢了工作』；『怕丢了工作』『老公丢了工作』由守卫挡下
+  - 没了工作
+  - 工作没了
+  - 失业
+  - 降薪
+  - 欠薪
+  - 拖欠工资
+  - 工资拖欠
+  - 发不出工资
+  - 工资发不出
+  - 欠工资          # 『老板欠工资三个月』
+  - 没发工资        # 『公司三个月没发工资了』
+  - 不发工资
+  - 工资没发
+  - 工资一直没发    # 『工资一直没发』『工资也没发』『工资还没发』
+  - 工资也没发
+  - 工资还没发
+  - 工资没发过
+  - 拖欠我们工资    # 『老板拖欠我们工资』
+  - 没订单
+  - 没有订单
+  - 关店
+  - 店关了          # 倒装与近义形：『店关了』『关了店』『把店关了』
+  - 关了店
+  - 把店关了
+  - 关掉店
+  - 把店关掉
+  - 倒闭
+  - 生意难做
+  - 生意惨淡
+  - 生意不好做
+  - 生意不好
+  - 生意冷清
+  - 生意越来越差
+  - 不景气
+  - 经济寒冬
+  - 行业寒冬
+  - 寒冬期
+  - 找不到工作
+  - 没找到工作      # 本身就是否定式的现状：『一直没找到工作』
+  - 空窗期
+  - 撑不住
+  - 撑不下去
+
+mindset_tools:         # 有序：先看清 → 定阶段 → 保力量 → 摸实情 → 建供给 → 找同伴 → 稳心气
+  - step: 先把形势估量对
+    principle: 把「已经发生的」和「还没发生的」分开，把「事实」和「别人说的」分开；不把一时的、局部的难处扩大成对全局的判决，也不把一点松动当成已经好转
+    one_liner: 先分清哪些是事实、哪些是说法，再决定为哪一部分操心
+    quote_source: hard_times/ht01-read-the-situation-neither-doom-nor-rebound.md
+  - step: 判断自己处在哪个阶段
+    principle: 难处多数有一段很长、看不出变化的相持期。失血没停是防御期；没有继续恶化也没有好转是相持期；力量对比变了才是反攻期。相持期的别名是准备期，不是休息期
+    one_liner: 先问自己在哪个阶段，再决定这一段的任务是稳住、准备还是抓住
+    quote_source: hard_times/ht02-protracted-war-set-your-own-pace.md
+  - step: 先保住继续待下去的本钱
+    principle: 收缩不是失败，是保存力量。缩减虚耗，绝不动核心；放弃一个象征性的据点不等于放弃全局；一次只打一个方向
+    one_liner: 先保证自己一直在牌桌上，再谈赢
+    quote_source: hard_times/ht03-preserve-strength-shrink-without-breaking-the-core.md
+  - step: 亲手摸一遍实情
+    principle: 大决定不靠传言和短视频定。亲自问对人、问够数、问具体，查清了再下判断
+    one_liner: 没有调查，就没有发言权——对自己的处境也一样
+    quote_source: hard_times/ht05-investigate-before-you-decide.md
+  - step: 重建一条供给线
+    principle: 钱越紧，越不能只围着省钱打转。一边守住必要的收缩，一边把一条真实的收入或支持线一点点做出来
+    one_liner: 省钱省不出路，供给线才是路
+    quote_source: survival_strategy/070-when-money-is-tight-dont-cut-the-core-build-real-supply.md
+  - step: 找到能一起走的人
+    principle: 难处里散兵硬扛最消耗人。把可以互助的人组织起来——同行、朋友、同样处境的人——比一个人硬撑走得远
+    one_liner: 困难时候要的是组织起来的互助，不是各自硬扛
+    quote_source: cooperation_and_organization/075-hard-times-need-organized-mutual-aid-not-scattered-individual-struggle.md
+  - step: 稳住心气
+    principle: 低谷里的心气不靠打鸡血：把已经做成的事摆出来，把包袱放下，把「有人来救、环境自己变好」的幻想丢掉，然后下决心做眼前能做的事
+    one_liner: 困难的时候，要看到成绩，要看到光明
+    quote_source: hard_times/ht04-steady-your-mind-see-what-you-have.md
+
+reading_map:           # 按处境给 2—3 篇可读的；路径相对于 inspiration_on_today_life/
+  被裁员或失业:
+    - hard_times/ht06-after-layoff-how-to-live-the-transition.md
+    - hard_times/ht02-protracted-war-set-your-own-pace.md
+    - hard_times/ht03-preserve-strength-shrink-without-breaking-the-core.md
+  降薪或欠薪:
+    - survival_strategy/070-when-money-is-tight-dont-cut-the-core-build-real-supply.md
+    - survival_strategy/067-in-hard-times-shrink-your-life-machine-and-keep-the-core-strong.md
+  生意难做或考虑关店:
+    - hard_times/ht05-investigate-before-you-decide.md
+    - survival_strategy/107-dont-tie-your-whole-system-to-one-symbolic-center-under-heavy-attack.md
+    - hard_times/ht02-protracted-war-set-your-own-pace.md
+  焦虑刷屏心慌:
+    - hard_times/ht01-read-the-situation-neither-doom-nor-rebound.md
+    - judgement_and_decision/102-dont-let-paper-tigers-and-scary-weapons-overrule-your-judgement.md
+  不知从哪下手:
+    - hard_times/000-hard-times-reading-overview.md
+    - survival_strategy/003-red-political-power-foothold-thinking.md
+
+honest_boundaries:     # 寒冬打法的诚实边界
+  - 原文讲的是战争与根据地时期的局面，转译到个人生计是类比，不是原文本意
+  - 情景非预言：给方向不给时间表，不判断经济什么时候好转；不说「很快就好」，也不说「完了」
+  - 不政治预测：不评论国际局势走向，不评判政策对错
+  - 不投资建议：不出个股，不给买卖和仓位建议
+  - 不替代专业帮助：欠薪、劳动纠纷、债务问题，建议咨询法律援助、工会或劳动监察

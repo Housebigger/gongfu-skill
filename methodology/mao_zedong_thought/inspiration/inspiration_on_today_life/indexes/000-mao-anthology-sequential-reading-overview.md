@@ -1236,7 +1236,7 @@
   - `../../inspiration_on_educational_undertakings/school_governance_and_crisis_response/103-schools-should-stop-fighting-every-problem-at-once-and-concentrate-on-one-decisive-education-breakthrough.md`
   - 本轮已完成 today_life / software_development / running_a_company / stock_investing / making_money / embedded_coding / educational_undertakings 七个角度：该文把“不要平分兵力同时应付多路之敌、先打较弱较孤立一路、战术上只攻一点、速决与全歼是为了减少消耗并积累主动权”转译为现代行动方法，提醒普通人、软件团队、公司经营者、投资者、副业经营者、嵌入式团队和教育工作者：局面越复杂，越要反对平均主义，把主力集中到最关键、最容易突破、最能改写全局的一点上，先用局部决定性胜利扭转整体被动。
 
-- 102《和美国记者安娜·刘易斯·斯特朗的谈话》
+- 102《和美国记者安娜·路易斯·斯特朗的谈话》
   - `../judgement_and_decision/102-dont-let-paper-tigers-and-scary-weapons-overrule-your-judgement.md`
   - `../../inspiration_on_software_development/team_process_and_quality/102-dont-let-platform-paper-tigers-or-super-weapons-break-engineering-confidence.md`
   - `../../inspiration_on_running_a_company/strategy_and_execution/102-companies-must-see-through-paper-tigers-and-super-weapons-to-real-strength.md`

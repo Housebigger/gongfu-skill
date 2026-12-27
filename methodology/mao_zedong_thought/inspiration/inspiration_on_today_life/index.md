@@ -346,6 +346,24 @@ Purpose:
 - how ordinary people stop leaving hardship as scattered household-by-household struggle, and instead organize labor, time, skills, and mutual aid into a voluntary structure that can keep producing, self-supporting, and improving
 - how ordinary people build broad cooperation by starting from real needs, voluntary change, and reformable old forces instead of replacing real people with good intentions
 
+### hard_times
+- `hard_times/000-hard-times-reading-overview.md`
+- `hard_times/ht01-read-the-situation-neither-doom-nor-rebound.md`
+- `hard_times/ht02-protracted-war-set-your-own-pace.md`
+- `hard_times/ht03-preserve-strength-shrink-without-breaking-the-core.md`
+- `hard_times/ht04-steady-your-mind-see-what-you-have.md`
+- `hard_times/ht05-investigate-before-you-decide.md`
+- `hard_times/ht06-after-layoff-how-to-live-the-transition.md`
+
+Purpose:
+- a curated thematic series (寒冬重读) for people in a downturn — laid off, unemployed, salary cut, a shop that may close — that reorganizes notes scattered across the four folders above into one connected reading path
+- how ordinary people judge a bad situation without turning it into a verdict on everything, and without mistaking a temporary easing for a real turn
+- how ordinary people tell which stage they are in (defensive / stalemate / counter-offensive) and treat the stalemate as preparation rather than rest
+- how ordinary people shrink in hard times so they become smaller but more solid — cutting waste, never the roots; not fighting on every front at once
+- how ordinary people steady their mind in a low period: see what has been achieved, put down the burdens that compress their thinking, drop the illusion that someone else will rescue them
+- how ordinary people investigate their own situation (three questions, three people, one look with their own eyes) before a major decision
+- how a person who has just been laid off gets through the first week, the first month and the first three months
+
 ## Writing convention
 
 Future article-by-article life notes should be filed by practical use:
@@ -353,6 +371,8 @@ Future article-by-article life notes should be filed by practical use:
 - decision themes -> `judgement_and_decision/`
 - growth themes -> `long_term_growth/`
 - collaboration themes -> `cooperation_and_organization/`
+
+Pieces of a thematic series (hard_times/) are not article-by-article notes: they use a letter prefix (`ht01-…`), are registered in the series' own `000-` overview, and are not added to the sequential reading overview.
 
 ## 110—112 官方缺口补写导航
 - `judgement_and_decision/110-when-your-second-stage-arrives-stop-defending-old-ground-and-enter-the-real-battlefield.md`

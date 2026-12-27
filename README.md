@@ -4,7 +4,7 @@
 
 全民共享，共同富裕。
 
-> 当前版本 **v1.8.1** ｜ 升级与变更说明见 [CHANGELOG.md](CHANGELOG.md)
+> 当前版本 **v1.9.0** ｜ 升级与变更说明见 [CHANGELOG.md](CHANGELOG.md)
 
 这是一个以“促进广大劳动人民具备零成本创业的意愿和条件”为宗旨的知识仓库。它更关心的，不是个人流水账式记录，而是那些能够被反复调用、持续积累、低门槛传播的方法论、认知框架、经验结晶与伴随式反思。
 
@@ -281,8 +281,8 @@ cp -r agents/zcode-skills/* ~/.zcode/skills/
 gongfu-skill/
 ├── methodology/            第一阶段：思想武器库（多思想体系 × 16集群认知框架）
 │   ├── mao_zedong_thought/     毛泽东思想
-│   │   ├── reference/          230 篇原文
-│   │   └── inspiration/        1547 篇当代转译 × 7 主题
+│   │   ├── reference/          229 篇原文
+│   │   └── inspiration/        1554 篇当代转译 × 7 主题
 │   ├── marxism/                马克思主义（原料库 + 启发库）
 │   ├── deng_xiaoping_theory/   邓小平理论（原料库 + 启发库）
 │   ├── xi_jinping_thought/     习近平思想（原料库 + 启发库）

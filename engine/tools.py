@@ -192,6 +192,8 @@ def _handle_intake(situation: str, triage_result: dict) -> str:
         profile_parts.append(f"财务：{info['finances']}")
     if info.get("family"):
         profile_parts.append(f"家庭：{info['family']}")
+    if info.get("hard_times_cues"):
+        profile_parts.append(f"处境：{'、'.join(info['hard_times_cues'])}")
     if info.get("emotional_state") and info["emotional_state"] != "正常":
         profile_parts.append(f"情绪状态：{info['emotional_state']}")
 
@@ -369,6 +371,14 @@ def _handle_analyze(situation: str, triage_result: dict) -> str:
         if deduction:
             knowledge_context["policy_deduction"] = deduction
 
+    # ── 注入寒冬打法（「寒冬重读」系列蒸馏·evergreen）──
+    # 用户话里带着裁员 / 失业 / 降薪 / 关店这类处境线索时注入（router.triage 记于 hard_times_cues）；
+    # 只含心法与诚实边界，不含任何带日期的宏观判断；不依赖 cluster、不依赖路由
+    if info.get("hard_times_cues"):
+        hard_times = router.get_hard_times_toolkit()
+        if hard_times:
+            knowledge_context["hard_times"] = hard_times
+
     # ── 注入逐集群行业前景卡片（09 行业前景推演蒸馏·evergreen）──
     # 仅 evergreen 方向骨架（主驱动/基调/卡位/观察指标名/详版指引），不含时效数据；
     # 行业判断/趋势前瞻类路由且识别出 cluster 时注入
@@ -421,7 +431,7 @@ def _identify_strengths(info: dict, situation: str) -> list:
         strengths.append(f"在{info['cluster']}有行业经验——这是你的底牌，不是包袱")
     if info.get("family") and info["family"] in ("有伴侣", "已婚"):
         strengths.append("有家人在身边——不管态度如何，你不是一个人")
-    if info.get("finances") and info["finances"] in ("有结余", "有存款"):
+    if info.get("finances") == "有结余":   # 『紧张』『负债』『月光』都不算——只认真有结余
         strengths.append("有一定的经济缓冲——这给你试错的空间")
     if any(kw in situation for kw in ["学了", "考了", "在学", "在考", "考了证", "学过"]):
         strengths.append("已经在学新东西了——你比自以为的更努力")
@@ -433,7 +443,18 @@ def _build_execution_guide(route_to: list, info: dict, triage_result: dict, stre
     steps = []
     step_num = 1
 
-    # Step 0: 先说优势（优势视角）
+    # Step 0a: 处境优先于优势——被裁员 / 失业 / 降薪是生活被打了一下，先承认，再谈他手里有什么
+    hard_cues = info.get("hard_times_cues") or []
+    if hard_cues:
+        steps.append(f"第{step_num}步：先接住处境。他话里带着这些难处：{'、'.join(hard_cues)}——"
+                     "这不只是一个职业问题，是生活被打了一下，先承认这一点，再往下谈。"
+                     "不说'很快就会好'，也不说'完了'；按 knowledge_context 里 hard_times 的步骤陪他过一遍，"
+                     "守住卡片里的全部诚实边界（原文是类比、给方向不给时间表、不评论局势、不荐股、"
+                     "欠薪和劳动纠纷找法律援助），"
+                     "并按 reading_map 给他两三篇能读的。")
+        step_num += 1
+
+    # Step 0b: 先说优势（优势视角）
     if strengths:
         steps.append(f"第{step_num}步：先说优势。在分析之前，先告诉用户他手里已经有什么牌——"
                      f"不是安慰，是让他看到自己不是从零开始。")
